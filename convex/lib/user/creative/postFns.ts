@@ -221,6 +221,41 @@ export const getPost = query({
     },
 });
 
+// Edits the caption, tags and linked service of your own post.
+// Photos and videos are not changed here; delete the post to replace them.
+export const updatePost = mutation({
+    args: {
+        postId: v.id("posts"),
+        caption: v.optional(v.string()),
+        tags: v.array(v.string()),
+        // Pass null to remove the linked service
+        serviceId: v.union(v.id("services"), v.null()),
+    },
+    handler: async (ctx, { postId, caption, tags, serviceId }) => {
+        const creativeId = await getAuthUserId(ctx);
+        if (!creativeId) throw new Error("Not authenticated");
+
+        const post = await ctx.db.get(postId);
+        if (!post) throw new Error("Post not found");
+        if (post.creativeId !== creativeId) throw new Error("Not authorized");
+
+        if (serviceId) {
+            const service = await ctx.db.get(serviceId);
+            if (!service || service.userId !== creativeId) {
+                throw new Error("Service not found");
+            }
+        }
+
+        await ctx.db.patch(postId, {
+            caption: caption?.trim() || undefined,
+            tags: tags.map(t => t.trim()).filter(Boolean),
+            serviceId: serviceId ?? undefined,
+            updatedAt: Date.now(),
+        });
+        return { success: true };
+    },
+});
+
 export const deletePost = mutation({
     args: { postId: v.id("posts") },
     handler: async (ctx, { postId }) => {
