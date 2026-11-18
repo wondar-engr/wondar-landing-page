@@ -1048,6 +1048,9 @@ const schema = defineSchema({
         proposedDate: v.string(), // ISO date
         startTime: v.string(),
         endTime: v.string(),
+        // IANA timezone the date and times above were entered in. Missing on
+        // quotes made before this field existed.
+        timezone: v.optional(v.string()),
         details: v.string(),
         mediaUrls: v.optional(v.array(v.string())),
         status: QuoteStatusUnion,
@@ -1071,6 +1074,7 @@ const schema = defineSchema({
         proposedDate: v.string(),
         startTime: v.string(),
         endTime: v.string(),
+        timezone: v.optional(v.string()),
         message: v.optional(v.string()),
         isFinal: v.optional(v.boolean()),
         createdAt: v.number(),

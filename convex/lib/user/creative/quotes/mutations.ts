@@ -72,6 +72,7 @@ export const counterQuote = mutation({
         proposedDate: v.string(),
         startTime: v.string(),
         endTime: v.string(),
+        timezone: v.optional(v.string()),
         message: v.optional(v.string()),
     },
     handler: async (ctx, args) => {

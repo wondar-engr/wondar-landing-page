@@ -15,6 +15,7 @@ export const saveDraft = mutation({
         proposedDate: v.string(),
         startTime: v.string(),
         endTime: v.string(),
+        timezone: v.optional(v.string()),
         details: v.string(),
         mediaUrls: v.optional(v.array(v.string())),
     },
@@ -237,6 +238,7 @@ export const sendFinalOffer = mutation({
         proposedDate: v.string(),
         startTime: v.string(),
         endTime: v.string(),
+        timezone: v.optional(v.string()),
         message: v.optional(v.string()),
     },
     handler: async (ctx, args) => {

@@ -233,6 +233,7 @@ export const getNearbyCreatives = query({
                     reviewCount: reviews.length,
                     startingPrice,
                     isNew: creative._creationTime > Date.now() - THIRTY_DAYS_MS,
+                    acceptsQuotes: creative.acceptsQuotes !== false,
                     isAvailableToday: false,
                     lat: loc.lat,
                     lng: loc.lng,
