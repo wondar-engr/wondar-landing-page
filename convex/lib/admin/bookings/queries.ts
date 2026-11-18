@@ -54,7 +54,12 @@ export const getBookingById = query({
       .withIndex("by_bookingId", (q) => q.eq("bookingId", args.bookingId))
       .first();
 
-    return { ...enriched, disputeRecord: dispute ?? null };
+    const refunds = await ctx.db
+      .query("refunds")
+      .withIndex("by_bookingId", (q) => q.eq("bookingId", args.bookingId))
+      .collect();
+
+    return { ...enriched, disputeRecord: dispute ?? null, refunds };
   },
 });
 
