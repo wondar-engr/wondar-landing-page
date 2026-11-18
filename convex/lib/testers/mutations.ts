@@ -2,6 +2,11 @@ import { internal } from "@convex/_generated/api";
 import { internalMutation, mutation } from "../../_generated/server";
 import { v } from "convex/values";
 import { requireAdminProfile } from "@convex/utils/helpers/auth";
+import {
+    adminUrl,
+    alertAdmins,
+    profileName,
+} from "@convex/utils/helpers/adminAlerts";
 
 const TOTAL_CAP = 100;
 
@@ -101,7 +106,7 @@ export const updateStatus = mutation({
         ),
     },
     handler: async (ctx, args) => {
-        await requireAdminProfile(ctx);
+        const admin = await requireAdminProfile(ctx);
         const tester = await ctx.db.get(args.id);
         if (!tester) return;
 
@@ -109,6 +114,17 @@ export const updateStatus = mutation({
             status: args.status,
             updatedAt: Date.now(),
         });
+
+        if (tester.status !== args.status) {
+            await alertAdmins(ctx, [
+                `🔄 TESTER STATUS: ${tester.status} → ${args.status}`,
+                ``,
+                `👤 ${tester.firstName} ${tester.lastName} (${tester.primaryRole})`,
+                `📧 ${tester.email}`,
+                `✍️ By: ${profileName(admin)}`,
+                `🔗 ${adminUrl("/dashboard/big-ten")}`,
+            ]);
+        }
 
         // Fire welcome email when admin marks as "added"
         if (args.status === "added" && tester.status !== "added") {

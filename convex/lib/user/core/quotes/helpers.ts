@@ -1,6 +1,7 @@
 import { MutationCtx } from "../../../../_generated/server";
 import { Id } from "../../../../_generated/dataModel";
 import { Doc } from "../../../../_generated/dataModel";
+import { bookingStartToUtcMs, getTimezoneOffsetMs } from "../../../../utils/time";
 
 export async function createServiceAndBookingFromQuote(
     ctx: MutationCtx,
@@ -27,10 +28,29 @@ export async function createServiceAndBookingFromQuote(
         const [h, m] = t.split(":").map(Number);
         return h * 60 + m;
     };
-    const startMinutes = toMinutes(quote.startTime);
-    const endMinutes = toMinutes(quote.endTime);
-    const duration = endMinutes - startMinutes;
-    const dayOfWeek = new Date(quote.proposedDate).getDay();
+    const quoteStart = toMinutes(quote.startTime);
+    const duration = toMinutes(quote.endTime) - quoteStart;
+
+    // Bookings keep their times in the client's timezone. The quote's terms
+    // were entered in the timezone of whoever wrote them last (the creative,
+    // after a counter), so convert when the two differ. Older quotes have no
+    // timezone and are taken as the client's.
+    const quoteDateUTC = Date.parse(`${quote.proposedDate}T00:00:00Z`);
+    let dateBooked = quoteDateUTC;
+    let startMinutes = quoteStart;
+    if (quote.timezone && quote.timezone !== clientTimezone) {
+        const startUtc = bookingStartToUtcMs(
+            quoteDateUTC,
+            quoteStart,
+            quote.timezone,
+        );
+        const clientLocalMs =
+            startUtc + getTimezoneOffsetMs(startUtc, clientTimezone);
+        dateBooked = Math.floor(clientLocalMs / 86_400_000) * 86_400_000;
+        startMinutes = Math.round((clientLocalMs - dateBooked) / 60_000);
+    }
+    const endMinutes = startMinutes + duration;
+    const dayOfWeek = new Date(dateBooked).getUTCDay();
 
     const serviceId = await ctx.db.insert("services", {
         userId: quote.creativeId,
@@ -66,7 +86,6 @@ export async function createServiceAndBookingFromQuote(
 
     const bookings = await ctx.db.query("bookings").collect();
     const orderNo = `WND-${bookings.length + 1001}`;
-    const dateBooked = new Date(quote.proposedDate).setHours(0, 0, 0, 0);
 
     const bookingId = await ctx.db.insert("bookings", {
         orderNo,

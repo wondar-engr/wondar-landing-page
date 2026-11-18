@@ -67,6 +67,7 @@ export async function reversePlatformProfits(
     ctx: MutationCtx,
     transactionId: Id<"transactions">,
     note: string,
+    refundId?: Id<"refunds">,
 ): Promise<number> {
     const rows = await ctx.db
         .query("platformProfits")
@@ -83,6 +84,7 @@ export async function reversePlatformProfits(
             status: "REVERSED",
             reversedAt: now,
             note,
+            ...(refundId ? { refundId } : {}),
         });
         reversed++;
     }

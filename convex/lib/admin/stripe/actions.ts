@@ -52,15 +52,17 @@ export const issueStripeRefund = internalAction({
       });
       refundId = refund.id;
 
-      // Update transaction record
-      await ctx.runMutation(
-        internal.lib.internalMuts.transactions.markTransactionRefunded,
-        {
-          stripePaymentIntentId: upfrontTx.stripePaymentIntentId,
-          refundedAmount: args.amount,
-          refundReason: args.resolutionNote,
-        },
-      );
+      // Write the refund down: refunds row, transaction status and total
+      await ctx.runMutation(internal.lib.internalMuts.refunds.recordRefund, {
+        stripePaymentIntentId: upfrontTx.stripePaymentIntentId,
+        stripeRefundId: refund.id,
+        amount: args.amount,
+        reason:
+          booking.disputeReason === "CLIENT_NO_PAY" ? "NO_SHOW" : "SERVICE_ISSUE",
+        reasonDetails: args.resolutionNote,
+        initiatedBy: "ADMIN",
+        initiatedByUserId: args.resolvedBy,
+      });
     }
     // Write resolution
     await ctx.runMutation(
