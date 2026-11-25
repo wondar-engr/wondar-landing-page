@@ -29,11 +29,11 @@ export const inspectPayoutSettings = internalAction({
                     interval: stripeAcc.settings?.payouts?.schedule?.interval,
                     payoutsEnabled: stripeAcc.payouts_enabled ?? false,
                 });
-            } catch (err: any) {
+            } catch (err: unknown) {
                 report.push({
                     stripeAccountId: acc.stripeAccountId,
                     userId: acc.userId,
-                    interval: `ERROR: ${err.message}`,
+                    interval: `ERROR: ${err instanceof Error ? err.message : String(err)}`,
                     payoutsEnabled: false,
                 });
             }

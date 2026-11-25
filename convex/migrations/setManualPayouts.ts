@@ -26,10 +26,12 @@ export const migrateExistingAccountsToManual = internalAction({
                 });
                 results.updated++;
                 console.log(`✅ Updated ${acc.stripeAccountId}`);
-            } catch (err: any) {
+            } catch (err: unknown) {
+                const message =
+                    err instanceof Error ? err.message : String(err);
                 results.failed++;
-                results.errors.push(`${acc.stripeAccountId}: ${err.message}`);
-                console.error(`❌ Failed ${acc.stripeAccountId}:`, err.message);
+                results.errors.push(`${acc.stripeAccountId}: ${message}`);
+                console.error(`❌ Failed ${acc.stripeAccountId}:`, message);
             }
         }
 

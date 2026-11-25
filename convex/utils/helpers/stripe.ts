@@ -13,8 +13,8 @@ export function extractBalance(balance: Stripe.Balance): {
     const pending = balance.pending.reduce((sum, b) => sum + b.amount, 0);
 
     // instant_available exists on the type but isn't always present
-    const instantAvailable = ((balance as any).instant_available ?? []).reduce(
-        (sum: number, b: { amount: number }) => sum + b.amount,
+    const instantAvailable = (balance.instant_available ?? []).reduce(
+        (sum, b) => sum + b.amount,
         0,
     );
 

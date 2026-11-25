@@ -165,14 +165,19 @@ export const createOnboardingLink = action({
 
 export const createDashboardLink = action({
     args: {
-        userId: v.string(),
+        userId: v.optional(v.string()),
     },
-    handler: async (ctx, args): Promise<{ url: string } | null> => {
+    handler: async (ctx): Promise<{ url: string } | null> => {
+        // Always the signed-in user's own account. The `userId` arg is kept
+        // so existing callers don't break, but it is ignored.
+        const userId = await getAuthUserId(ctx);
+        if (!userId) return null;
+
         const stripe = getStripe();
 
         const account = await ctx.runQuery(
             internal.lib.stripe.connectQueries.getStripeAccountByUserId,
-            { userId: args.userId },
+            { userId },
         );
 
         if (!account?.stripeAccountId) {
@@ -362,6 +367,67 @@ export const deleteConnectAccount = action({
     },
 });
 
+type PayoutCard = {
+    id: string;
+    brand: string;
+    last4: string;
+    funding: string;
+    expMonth: number;
+    expYear: number;
+    instantEligible: boolean;
+    isDefault: boolean;
+};
+
+// Cards on the creative's connected account, with whether Stripe can send an
+// instant payout to each one (debit cards from supported banks only).
+async function loadPayoutCards(stripeAccountId: string): Promise<PayoutCard[]> {
+    const stripe = getStripe();
+    const list = await stripe.accounts.listExternalAccounts(stripeAccountId, {
+        object: "card",
+        limit: 20,
+    });
+
+    return list.data.flatMap(item => {
+        // The list can mix cards and bank accounts; only cards qualify
+        if (item.object !== "card") return [];
+        return [
+            {
+                id: item.id,
+                brand: item.brand,
+                last4: item.last4,
+                funding: item.funding,
+                expMonth: item.exp_month,
+                expYear: item.exp_year,
+                instantEligible:
+                    item.available_payout_methods?.includes("instant") ??
+                    false,
+                isDefault: !!item.default_for_currency,
+            },
+        ];
+    });
+}
+
+export const listPayoutCards = action({
+    args: {},
+    handler: async (
+        ctx,
+    ): Promise<{ cards: PayoutCard[]; hasEligibleCard: boolean }> => {
+        const userId = await getAuthUserId(ctx);
+        if (!userId) throw new Error("Unauthenticated");
+
+        const stripeAccount = await ctx.runQuery(
+            internal.lib.stripe.connectQueries.getStripeAccountByUserId,
+            { userId },
+        );
+        if (!stripeAccount?.stripeAccountId) {
+            return { cards: [], hasEligibleCard: false };
+        }
+
+        const cards = await loadPayoutCards(stripeAccount.stripeAccountId);
+        return { cards, hasEligibleCard: cards.some(c => c.instantEligible) };
+    },
+});
+
 export const requestPayout = action({
     args: {
         amount: v.number(),
@@ -402,17 +468,26 @@ export const requestPayout = action({
 
         const stripe = getStripe();
 
-        // Instant payouts require a debit card — check eligibility
+        // Instant payouts go to a debit card that Stripe says supports them.
+        // Send to that card explicitly, so a bank account that happens to be
+        // the default payout method can't make it fail.
+        let destination: string | undefined;
         if (method === "instant") {
-            const externalAccounts = await stripe.accounts.listExternalAccounts(
-                stripeAccount.stripeAccountId,
-                { object: "card", limit: 1 },
-            );
-            if (externalAccounts.data.length === 0) {
+            const cards = await loadPayoutCards(stripeAccount.stripeAccountId);
+            if (cards.length === 0) {
                 throw new Error(
-                    "Instant payout requires a debit card. Add one in your Stripe account first.",
+                    "Instant payout requires a debit card. Add one first.",
                 );
             }
+            const eligible =
+                cards.find(c => c.instantEligible && c.isDefault) ??
+                cards.find(c => c.instantEligible);
+            if (!eligible) {
+                throw new Error(
+                    "None of your cards can receive instant payouts. Add a debit card from a supported bank, or use a standard payout.",
+                );
+            }
+            destination = eligible.id;
         }
 
         const payout = await stripe.payouts.create(
@@ -420,6 +495,7 @@ export const requestPayout = action({
                 amount: payoutAmount,
                 currency,
                 method,
+                ...(destination && { destination }),
                 metadata: {
                     userId,
                     platform: "wondar",
