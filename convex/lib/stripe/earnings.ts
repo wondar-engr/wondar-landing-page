@@ -33,7 +33,6 @@ export const getEarningsSummary = query({
             .withIndex("by_userId", q => q.eq("userId", userId))
             .first();
 
-        const now = Date.now();
         const thisMonthStart = new Date();
         thisMonthStart.setDate(1);
         thisMonthStart.setHours(0, 0, 0, 0);
@@ -65,19 +64,11 @@ export const getEarningsSummary = query({
             }
         }
 
-        const pendingBalance = recentTx
-            .filter(
-                tx =>
-                    tx.source !== "OFFLINE" && // offline money was never held by Stripe
-                    tx.completedAt &&
-                    tx.completedAt >= now - 7 * 24 * 60 * 60 * 1000,
-            )
-            .reduce((sum, tx) => sum + tx.creativeEarnings, 0);
-
         return {
             // ← Real balance from Stripe via webhook sync
             availableBalance: stripeAccount?.balance ?? 0,
-            pendingBalance,
+            // Stripe's own figure. Don't estimate a holding period here.
+            pendingBalance: stripeAccount?.pendingBalance ?? 0,
             totalEarnings,
             totalTransactions: recentTx.length,
             thisMonthEarnings,

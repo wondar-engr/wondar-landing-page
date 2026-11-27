@@ -1,5 +1,6 @@
 import { v } from "convex/values";
-import { query } from "../../../_generated/server";
+import { query, type QueryCtx } from "../../../_generated/server";
+import { paginationOptsValidator } from "convex/server";
 import { getAuthUserId } from "@convex/auth";
 import { Id } from "../../../_generated/dataModel";
 import { requireAdminProfile } from "../../../utils/helpers/auth";
@@ -71,17 +72,6 @@ export const getCreativeProfile = query({
   handler: async (ctx, { userId }) => {
     return await ctx.db
       .query("creativeProfiles")
-      .withIndex("by_userId", (q) => q.eq("userId", userId))
-      .first();
-  },
-});
-
-// Client tab
-export const getClientProfile = query({
-  args: { userId: v.string() },
-  handler: async (ctx, { userId }) => {
-    return await ctx.db
-      .query("clientProfiles")
       .withIndex("by_userId", (q) => q.eq("userId", userId))
       .first();
   },
@@ -163,117 +153,163 @@ export const getUserServices = query({
   },
 });
 
-// Payments tab: money in and money out for one user.
+// ==========================================
+// MONEY AND BOOKINGS
+// Totals are worked out from every record; the lists are paginated.
+// ==========================================
+
+// Payments that actually took money (includes ones later refunded)
+const COUNTED_STATUSES = [
+  "SUCCEEDED",
+  "PARTIALLY_REFUNDED",
+  "REFUNDED",
+] as const;
+
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+
+async function bookingOrderNo(ctx: QueryCtx, bookingId: Id<"bookings">) {
+  const booking = await ctx.db.get(bookingId);
+  return booking?.orderNo ?? "";
+}
+
 // Creative side = what they earned and what has been paid out.
 // Client side = what they paid and what came back as refunds.
-export const getUserMoney = query({
+export const getUserMoneySummary = query({
   args: { userId: v.string() },
   handler: async (ctx, { userId }) => {
     await requireAdminProfile(ctx);
 
     const counted = (status: string) =>
-      status === "SUCCEEDED" ||
-      status === "PARTIALLY_REFUNDED" ||
-      status === "REFUNDED";
+      COUNTED_STATUSES.some((s) => s === status);
 
     const [asCreative, asClient, payouts] = await Promise.all([
       ctx.db
         .query("transactions")
         .withIndex("by_creativeId", (q) => q.eq("creativeId", userId))
-        .order("desc")
-        .take(200),
+        .collect(),
       ctx.db
         .query("transactions")
         .withIndex("by_clientId", (q) => q.eq("clientId", userId))
-        .order("desc")
-        .take(200),
+        .collect(),
       ctx.db
         .query("payouts")
         .withIndex("by_creativeId", (q) => q.eq("creativeId", userId))
-        .order("desc")
-        .take(200),
+        .collect(),
     ]);
 
-    const orderNos = new Map<string, string>();
-    const orderNoFor = async (bookingId: Id<"bookings">) => {
-      const cached = orderNos.get(bookingId);
-      if (cached !== undefined) return cached;
-      const booking = await ctx.db.get(bookingId);
-      const orderNo = booking?.orderNo ?? "";
-      orderNos.set(bookingId, orderNo);
-      return orderNo;
-    };
-
-    // Money received (creative)
-    const received = await Promise.all(
-      asCreative
-        .filter((t) => counted(t.status))
-        .slice(0, 50)
-        .map(async (t) => ({
-          _id: t._id,
-          orderNo: await orderNoFor(t.bookingId),
-          bookingId: t.bookingId,
-          phase: t.phase,
-          status: t.status,
-          offline: t.source === "OFFLINE",
-          charged: t.totalCharged,
-          wondarFee: t.platformEarnings,
-          creativeEarnings: t.creativeEarnings,
-          refunded: t.refundedAmount ?? 0,
-          at: t.completedAt ?? t._creationTime,
-        })),
-    );
-
-    // Money paid by the user (client)
-    const paid = await Promise.all(
-      asClient
-        .filter((t) => counted(t.status))
-        .slice(0, 50)
-        .map(async (t) => ({
-          _id: t._id,
-          orderNo: await orderNoFor(t.bookingId),
-          bookingId: t.bookingId,
-          phase: t.phase,
-          status: t.status,
-          charged: t.totalCharged,
-          refunded: t.refundedAmount ?? 0,
-          at: t.completedAt ?? t._creationTime,
-        })),
-    );
-
-    const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
     const creativeTx = asCreative.filter((t) => counted(t.status));
     const clientTx = asClient.filter((t) => counted(t.status));
     const livePayouts = payouts.filter(
       (p) => p.status !== "FAILED" && p.status !== "CANCELED",
     );
 
-    const grossCollected = sum(creativeTx.map((t) => t.totalCharged));
-    const wondarFees = sum(creativeTx.map((t) => t.platformEarnings));
-    const refundedOnJobs = sum(creativeTx.map((t) => t.refundedAmount ?? 0));
     const netEarned = sum(creativeTx.map((t) => t.creativeEarnings));
     const paidOut = sum(livePayouts.map((p) => p.amount));
 
     return {
       creative: {
-        grossCollected,
-        wondarFees,
-        refunded: refundedOnJobs,
+        grossCollected: sum(creativeTx.map((t) => t.totalCharged)),
+        wondarFees: sum(creativeTx.map((t) => t.platformEarnings)),
+        refunded: sum(creativeTx.map((t) => t.refundedAmount ?? 0)),
         netEarned,
         paidOut,
         // Earned but not yet paid out (balance with Stripe plus pending)
         notPaidOut: Math.max(0, netEarned - paidOut),
         paymentCount: creativeTx.length,
         payoutCount: livePayouts.length,
+        allPayoutCount: payouts.length,
       },
       client: {
         totalPaid: sum(clientTx.map((t) => t.totalCharged)),
         refunded: sum(clientTx.map((t) => t.refundedAmount ?? 0)),
         paymentCount: clientTx.length,
       },
-      received,
-      paid,
-      payouts: payouts.slice(0, 50).map((p) => ({
+    };
+  },
+});
+
+// Money received by a creative
+export const listUserEarnings = query({
+  args: { userId: v.string(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { userId, paginationOpts }) => {
+    await requireAdminProfile(ctx);
+
+    const result = await ctx.db
+      .query("transactions")
+      .withIndex("by_creativeId", (q) => q.eq("creativeId", userId))
+      .order("desc")
+      .filter((q) =>
+        q.or(...COUNTED_STATUSES.map((s) => q.eq(q.field("status"), s))),
+      )
+      .paginate(paginationOpts);
+
+    return {
+      ...result,
+      page: await Promise.all(
+        result.page.map(async (t) => ({
+          _id: t._id,
+          bookingId: t.bookingId,
+          orderNo: await bookingOrderNo(ctx, t.bookingId),
+          phase: t.phase,
+          status: t.status,
+          offline: t.source === "OFFLINE",
+          charged: t.totalCharged,
+          creativeEarnings: t.creativeEarnings,
+          refunded: t.refundedAmount ?? 0,
+          at: t.completedAt ?? t._creationTime,
+        })),
+      ),
+    };
+  },
+});
+
+// Money paid by a client
+export const listUserPayments = query({
+  args: { userId: v.string(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { userId, paginationOpts }) => {
+    await requireAdminProfile(ctx);
+
+    const result = await ctx.db
+      .query("transactions")
+      .withIndex("by_clientId", (q) => q.eq("clientId", userId))
+      .order("desc")
+      .filter((q) =>
+        q.or(...COUNTED_STATUSES.map((s) => q.eq(q.field("status"), s))),
+      )
+      .paginate(paginationOpts);
+
+    return {
+      ...result,
+      page: await Promise.all(
+        result.page.map(async (t) => ({
+          _id: t._id,
+          bookingId: t.bookingId,
+          orderNo: await bookingOrderNo(ctx, t.bookingId),
+          phase: t.phase,
+          status: t.status,
+          charged: t.totalCharged,
+          refunded: t.refundedAmount ?? 0,
+          at: t.completedAt ?? t._creationTime,
+        })),
+      ),
+    };
+  },
+});
+
+export const listUserPayouts = query({
+  args: { userId: v.string(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { userId, paginationOpts }) => {
+    await requireAdminProfile(ctx);
+
+    const result = await ctx.db
+      .query("payouts")
+      .withIndex("by_creativeId", (q) => q.eq("creativeId", userId))
+      .order("desc")
+      .paginate(paginationOpts);
+
+    return {
+      ...result,
+      page: result.page.map((p) => ({
         _id: p._id,
         amount: p.amount,
         status: p.status,
@@ -283,6 +319,80 @@ export const getUserMoney = query({
         failureMessage: p.failureMessage,
         createdAt: p._creationTime,
       })),
+    };
+  },
+});
+
+// Client tab: bookings this user has made
+export const listUserClientBookings = query({
+  args: { userId: v.string(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { userId, paginationOpts }) => {
+    await requireAdminProfile(ctx);
+
+    const result = await ctx.db
+      .query("bookings")
+      .withIndex("by_client", (q) => q.eq("clientId", userId))
+      .order("desc")
+      .paginate(paginationOpts);
+
+    return {
+      ...result,
+      page: await Promise.all(
+        result.page.map(async (b) => {
+          const [service, creative] = await Promise.all([
+            ctx.db.get(b.serviceId),
+            ctx.db
+              .query("profiles")
+              .withIndex("by_userId", (q) => q.eq("userId", b.creativeId))
+              .first(),
+          ]);
+          const creativeName =
+            `${creative?.firstName ?? ""} ${creative?.lastName ?? ""}`.trim();
+          return {
+            _id: b._id,
+            orderNo: b.orderNo,
+            dateBooked: b.dateBooked,
+            status: b.status,
+            serviceFee: b.serviceFee,
+            serviceName: service?.name ?? "Service",
+            creativeName: creativeName || "Creative",
+          };
+        }),
+      ),
+    };
+  },
+});
+
+// Client tab: profile details and booking counts
+export const getClientDetails = query({
+  args: { userId: v.string() },
+  handler: async (ctx, { userId }) => {
+    await requireAdminProfile(ctx);
+
+    const [profile, bookings] = await Promise.all([
+      ctx.db
+        .query("clientProfiles")
+        .withIndex("by_userId", (q) => q.eq("userId", userId))
+        .first(),
+      ctx.db
+        .query("bookings")
+        .withIndex("by_client", (q) => q.eq("clientId", userId))
+        .collect(),
+    ]);
+
+    const interests = await Promise.all(
+      (profile?.favoriteCategories ?? []).map(async (id) => {
+        const category = await ctx.db.get(id);
+        return category?.name ?? null;
+      }),
+    );
+
+    return {
+      profile,
+      interests: interests.filter((n): n is string => n !== null),
+      bookingCount: bookings.length,
+      completedCount: bookings.filter((b) => b.status === "COMPLETED").length,
+      cancelledCount: bookings.filter((b) => b.status === "CANCELLED").length,
     };
   },
 });

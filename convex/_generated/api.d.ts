@@ -76,6 +76,7 @@ import type * as lib_stripe_index from "../lib/stripe/index.js";
 import type * as lib_stripe_payments from "../lib/stripe/payments.js";
 import type * as lib_stripe_testing from "../lib/stripe/testing.js";
 import type * as lib_system_appStatusFns from "../lib/system/appStatusFns.js";
+import type * as lib_system_appVersionFns from "../lib/system/appVersionFns.js";
 import type * as lib_testers_mutations from "../lib/testers/mutations.js";
 import type * as lib_testers_queries from "../lib/testers/queries.js";
 import type * as lib_user_client_bookingFns from "../lib/user/client/bookingFns.js";
@@ -195,6 +196,7 @@ import type * as utils_paymentConfig from "../utils/paymentConfig.js";
 import type * as utils_payoutFee from "../utils/payoutFee.js";
 import type * as utils_time from "../utils/time.js";
 import type * as utils_userSettings from "../utils/userSettings.js";
+import type * as utils_version from "../utils/version.js";
 
 import type {
   ApiFromModules,
@@ -271,6 +273,7 @@ declare const fullApi: ApiFromModules<{
   "lib/stripe/payments": typeof lib_stripe_payments;
   "lib/stripe/testing": typeof lib_stripe_testing;
   "lib/system/appStatusFns": typeof lib_system_appStatusFns;
+  "lib/system/appVersionFns": typeof lib_system_appVersionFns;
   "lib/testers/mutations": typeof lib_testers_mutations;
   "lib/testers/queries": typeof lib_testers_queries;
   "lib/user/client/bookingFns": typeof lib_user_client_bookingFns;
@@ -390,6 +393,7 @@ declare const fullApi: ApiFromModules<{
   "utils/payoutFee": typeof utils_payoutFee;
   "utils/time": typeof utils_time;
   "utils/userSettings": typeof utils_userSettings;
+  "utils/version": typeof utils_version;
 }>;
 
 /**

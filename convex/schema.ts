@@ -89,6 +89,13 @@ const schema = defineSchema({
         updatedAt: v.optional(v.number()),
         // LAST KNOWN (For "Active Now" indicators, not necessarily map pins)
         lastSeen: v.optional(v.number()), // Timestamp
+        // The build they last opened, reported by the app
+        appVersion: v.optional(v.string()),
+        appBuild: v.optional(v.string()),
+        appPlatform: v.optional(
+            v.union(v.literal("ios"), v.literal("android")),
+        ),
+        appVersionSeenAt: v.optional(v.number()),
         tag: v.optional(v.string()), // @handle eg. "lexdgr8est" (no @ stored)
         cancellationFlag: v.optional(
             v.object({

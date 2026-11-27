@@ -1,6 +1,6 @@
 import { query, mutation } from "../../_generated/server";
 import { v } from "convex/values";
-import { getAuthUserId } from "../../auth";
+import { requireAccessProfile } from "../../utils/helpers/auth";
 
 export const getAppStatus = query({
     args: {},
@@ -37,8 +37,7 @@ export const setMaintenanceMode = mutation({
         expectedBackAt: v.optional(v.number()),
     },
     handler: async (ctx, { maintenance, message, expectedBackAt }) => {
-        const userId = await getAuthUserId(ctx);
-        if (!userId) throw new Error("Unauthenticated");
+        const { userId } = await requireAccessProfile(ctx, "settings");
 
         const existing = await ctx.db
             .query("systemConfig")
