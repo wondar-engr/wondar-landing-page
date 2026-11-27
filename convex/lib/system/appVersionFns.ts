@@ -1,5 +1,5 @@
 import { mutation, query, type QueryCtx } from "../../_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "../../auth";
 import { requireAccessProfile } from "../../utils/helpers/auth";
 import {
@@ -14,6 +14,7 @@ import {
   type AppUpdateConfig,
   type PlatformUpdateConfig,
 } from "../../utils/version";
+import { getUserSettingsRow } from "../../utils/userSettings";
 
 const CONFIG_KEY = "app_update";
 const SEEN_REFRESH_MS = 24 * 60 * 60 * 1000;
@@ -51,7 +52,7 @@ function cleanPlatform(
 
   for (const version of [minVersion, latestVersion]) {
     if (version && !isValidVersion(version)) {
-      throw new Error(`${label}: "${version}" is not a version like 1.2.4`);
+      throw new ConvexError(`${label}: "${version}" is not a version like 1.2.4`);
     }
   }
   if (
@@ -59,12 +60,12 @@ function cleanPlatform(
     latestVersion &&
     compareVersions(minVersion, latestVersion) > 0
   ) {
-    throw new Error(
+    throw new ConvexError(
       `${label}: the minimum version can't be newer than the latest version`,
     );
   }
   if ((minVersion || latestVersion) && !storeUrl.startsWith("https://")) {
-    throw new Error(`${label}: add the store link (starting with https://)`);
+    throw new ConvexError(`${label}: add the store link (starting with https://)`);
   }
 
   return { minVersion, latestVersion, storeUrl };
@@ -115,13 +116,35 @@ export const setAppUpdateConfig = mutation({
 // The app reports its build on launch, so the admin can see who is behind
 export const reportAppVersion = mutation({
   args: {
+    deviceId: v.optional(v.string()),
     version: v.string(),
     build: v.string(),
     platform: v.union(v.literal("ios"), v.literal("android")),
   },
-  handler: async (ctx, { version, build, platform }) => {
+  handler: async (ctx, { deviceId, version, build, platform }) => {
     const userId = await getAuthUserId(ctx);
     if (!userId || !isValidVersion(version)) return;
+
+    const appBuild = build.slice(0, 20);
+
+    // Per device, for the devices list in the admin
+    if (deviceId) {
+      const settings = await getUserSettingsRow(ctx, userId);
+      const outdated = settings?.devices.some(
+        (d) =>
+          d.deviceId === deviceId &&
+          (d.appVersion !== version || d.appBuild !== appBuild),
+      );
+      if (settings && outdated) {
+        await ctx.db.patch(settings._id, {
+          devices: settings.devices.map((d) =>
+            d.deviceId === deviceId
+              ? { ...d, appVersion: version, appBuild }
+              : d,
+          ),
+        });
+      }
+    }
 
     const profile = await ctx.db
       .query("profiles")
@@ -131,14 +154,14 @@ export const reportAppVersion = mutation({
 
     const unchanged =
       profile.appVersion === version &&
-      profile.appBuild === build &&
+      profile.appBuild === appBuild &&
       profile.appPlatform === platform &&
       Date.now() - (profile.appVersionSeenAt ?? 0) < SEEN_REFRESH_MS;
     if (unchanged) return;
 
     await ctx.db.patch(profile._id, {
       appVersion: version,
-      appBuild: build.slice(0, 20),
+      appBuild,
       appPlatform: platform,
       appVersionSeenAt: Date.now(),
     });

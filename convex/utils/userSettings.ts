@@ -21,6 +21,8 @@ export type DeviceInput = {
     osVersion: string;
     platform: DeviceEntry["platform"];
     pushToken?: string;
+    appVersion?: string;
+    appBuild?: string;
 };
 
 // Push is on by default; the "phone" channel is the push channel
@@ -87,6 +89,11 @@ export function mergeDevice(
         matches.find(d => d.pushToken)?.pushToken ??
         undefined;
 
+    // Not every caller sends the app version: keep what we know
+    const appVersion =
+        input.appVersion ?? matches.find(d => d.appVersion)?.appVersion;
+    const appBuild = input.appBuild ?? matches.find(d => d.appBuild)?.appBuild;
+
     const device: DeviceEntry = {
         deviceId: input.deviceId,
         deviceName: input.deviceName,
@@ -97,6 +104,8 @@ export function mergeDevice(
         lastUsed: now,
         createdAt: oldest?.createdAt ?? now,
         ...(knownToken ? { pushToken: knownToken } : {}),
+        ...(appVersion ? { appVersion } : {}),
+        ...(appBuild ? { appBuild } : {}),
     };
 
     return [...others, device];

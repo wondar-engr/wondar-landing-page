@@ -18,6 +18,8 @@ export const upsertDevice = mutation({
         osVersion: v.string(),
         platform: PlatformDeviceUnion,
         pushToken: v.optional(v.string()),
+        appVersion: v.optional(v.string()),
+        appBuild: v.optional(v.string()),
     },
     handler: async (ctx, args) => {
         try {

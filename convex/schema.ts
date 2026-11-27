@@ -218,6 +218,9 @@ const schema = defineSchema({
                 osVersion: v.string(),
                 platform: PlatformDeviceUnion,
                 pushToken: v.optional(v.string()),
+                // The app build last opened on this device
+                appVersion: v.optional(v.string()),
+                appBuild: v.optional(v.string()),
                 isActive: v.boolean(),
                 lastUsed: v.number(),
                 createdAt: v.number(),
