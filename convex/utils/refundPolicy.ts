@@ -1,8 +1,10 @@
 // The refund rules, in one place. Used by the backend to move money and by the
 // app to show the client what they would get back before they cancel.
 //
-// - Wondar's client-side platform fee is not refunded when the client cancels.
-// - Client cancels: the time tiers apply to the booking fee. The creative gives
+// - Client cancels at the full-refund tier (default 48+ hours ahead): everything
+//   they paid comes back, platform fee included. Wondar absorbs the fees.
+// - Client cancels at a partial or no-refund tier: the tier's share of the
+//   booking fee comes back and the platform fee is kept. The creative gives
 //   back the same share of what they received, and Wondar gives up the same
 //   share of its creative fee.
 // - Creative cancels: the client gets everything back, platform fee included.
@@ -132,6 +134,17 @@ export function upfrontRefund(
   const refundable = Math.max(0, paid.totalCharged - platformFee);
 
   if (cancelledBy === "CREATIVE") {
+    return limit(
+      {
+        clientRefund: paid.totalCharged,
+        creativeReturn: paid.creativeEarnings,
+      },
+      paid,
+    );
+  }
+
+  // The full-refund tier gives everything back, platform fee included
+  if (tierPercent >= 100) {
     return limit(
       {
         clientRefund: paid.totalCharged,

@@ -885,9 +885,15 @@ export const handleTransferReversed = internalMutation({
             return { ok: false };
         }
 
-        await ctx.db.patch(transaction._id, {
-            status: "TRANSFER_REVERSED",
-        });
+        // A refund already accounts for a reversal. Keep its status.
+        const refunded =
+            transaction.status === "REFUNDED" ||
+            transaction.status === "PARTIALLY_REFUNDED";
+        if (!refunded) {
+            await ctx.db.patch(transaction._id, {
+                status: "TRANSFER_REVERSED",
+            });
+        }
 
         const booking = await ctx.db.get(transaction.bookingId);
         if (booking) {
