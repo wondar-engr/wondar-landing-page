@@ -237,7 +237,13 @@ const schema = defineSchema({
         end: v.number(), // Unix timestamp
         status: SuspensionStatusUnion,
         // STRIKES when the creative reached the strike limit
-        source: v.optional(v.union(v.literal("ADMIN"), v.literal("STRIKES"))),
+        source: v.optional(
+            v.union(
+                v.literal("ADMIN"),
+                v.literal("STRIKES"),
+                v.literal("DEBT"),
+            ),
+        ),
     })
         .index("by_userId", ["userId"])
         .index("by_status_end", ["status", "end"]),
@@ -676,6 +682,8 @@ const schema = defineSchema({
             }),
         ),
         writeOffNote: v.optional(v.string()),
+        // When the creative was warned that unpaid debt disables the account
+        warnedAt: v.optional(v.number()),
         updatedAt: v.number(),
     })
         .index("by_creative_status", ["creativeId", "status"])
@@ -690,6 +698,7 @@ const schema = defineSchema({
         reason: v.union(
             v.literal("CANCELLED_WITHIN_48H"),
             v.literal("CANCELLED_BEFORE_48H"),
+            v.literal("NO_SHOW"),
         ),
         hoursBeforeStart: v.number(),
         removedAt: v.optional(v.number()),

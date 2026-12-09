@@ -101,6 +101,14 @@ const DEFAULT_CONFIG: Array<{
         isEditable: true,
     },
     {
+        key: "max_reschedules_per_booking",
+        value: 1,
+        description:
+            "How many times one booking can be rescheduled (0 turns rescheduling off)",
+        category: "BOOKINGS" as const,
+        isEditable: true,
+    },
+    {
         key: "cancellation_policy",
         value: {
             tiers: [

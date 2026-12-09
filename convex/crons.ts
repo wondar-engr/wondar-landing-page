@@ -47,6 +47,13 @@ crons.cron(
     internal.crons.suspensions.endExpiredSuspensions,
 );
 
+// Warns about, then disables accounts with refund debts left unpaid
+crons.cron(
+    "enforce-old-debts",
+    "0 */6 * * *",
+    internal.crons.debts.enforceOldDebts,
+);
+
 // Catches payouts whose webhook never arrived (stuck PENDING / IN_TRANSIT)
 crons.cron(
     "reconcile-open-payouts",

@@ -19,7 +19,8 @@ export const getMyActiveSuspension = query({
 
         return {
             reason: suspension.reason,
-            end: suspension.end,
+            // A debt suspension lasts until the debt is settled
+            end: suspension.source === "DEBT" ? null : suspension.end,
             lengthInDays: suspension.lengthInDays,
         };
     },

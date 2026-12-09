@@ -12,6 +12,7 @@ import {
   requireAdminProfile,
 } from "../../../utils/helpers/auth";
 import { netEarnings } from "../../../utils/netEarnings";
+import { liftDebtSuspensionIfClear } from "../../../utils/helpers/suspensions";
 
 // Lightweight — just the profile
 export const getUserById = query({
@@ -442,5 +443,6 @@ export const writeOffDebt = mutation({
       writeOffNote: `${note} (by ${admin.email})`,
       updatedAt: Date.now(),
     });
+    await liftDebtSuspensionIfClear(ctx, debt.creativeId);
   },
 });

@@ -2,6 +2,7 @@ import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { sendNotification } from "../../lib/notifications";
 import { SUSPENSION_DAYS } from "../strikes";
+import { DEBT_LIMIT_DAYS } from "../constants/debts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -107,4 +108,51 @@ export async function liftSuspension(
             type: "GENERAL",
         });
     }
+}
+
+/** Disables an account until the creative's unpaid refund debt is settled. */
+export async function suspendForDebt(
+    ctx: MutationCtx,
+    userId: string,
+    owedCents: number,
+) {
+    const now = Date.now();
+    await ctx.db.insert("userSuspensions", {
+        userId,
+        reason: `A refund debt of $${(owedCents / 100).toFixed(2)} has been unpaid for ${DEBT_LIMIT_DAYS} days`,
+        // No fixed end: it lasts until the debt is settled. The far date is only
+        // so the expiry job never picks it up.
+        lengthInDays: 3650,
+        start: now,
+        end: now + 3650 * DAY_MS,
+        status: "ACTIVE",
+        source: "DEBT",
+    });
+    await setAccountStatus(ctx, userId, "SUSPENDED");
+}
+
+/** Brings an account back once its last open debt is settled or written off. */
+export async function liftDebtSuspensionIfClear(
+    ctx: MutationCtx,
+    userId: string,
+) {
+    const stillOwes = await ctx.db
+        .query("creativeDebts")
+        .withIndex("by_creative_status", q =>
+            q.eq("creativeId", userId).eq("status", "OPEN"),
+        )
+        .first();
+    if (stillOwes) return;
+
+    const suspension = await ctx.db
+        .query("userSuspensions")
+        .withIndex("by_userId", q => q.eq("userId", userId))
+        .filter(q =>
+            q.and(
+                q.eq(q.field("status"), "ACTIVE"),
+                q.eq(q.field("source"), "DEBT"),
+            ),
+        )
+        .first();
+    if (suspension) await liftSuspension(ctx, suspension, "REVOKED");
 }

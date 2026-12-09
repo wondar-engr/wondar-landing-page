@@ -9,9 +9,11 @@ import {
     STRIKE_LIMIT,
     STRIKE_WINDOW_DAYS,
     STRIKE_WINDOW_MS,
+    NO_SHOW_STRIKES,
     SUSPENSION_DAYS,
     reasonForCancellation,
     strikesForCancellation,
+    type StrikeReason,
 } from "../strikes";
 
 /** A creative's strikes that still count: inside the 3 month window and not removed on appeal. */
@@ -53,26 +55,23 @@ export function hoursUntilStart(
 export const earnsStrike = (booking: Pick<Doc<"bookings">, "status">) =>
     booking.status === "CONFIRMED" || booking.status === "PAID";
 
-/**
- * Gives the creative the strike(s) for cancelling this booking, tells them,
- * and alerts the team when they reach the limit. Call before the booking's
- * status is changed to CANCELLED.
- */
-export async function recordCancellationStrike(
+/** Gives the strike(s), tells the creative, suspends at the limit and alerts the team. */
+async function giveStrike(
     ctx: MutationCtx,
     booking: Doc<"bookings">,
+    strike: {
+        count: number;
+        reason: StrikeReason;
+        hoursBeforeStart: number;
+        because: string;
+    },
 ) {
-    if (!earnsStrike(booking)) return null;
-
-    const hours = hoursUntilStart(booking);
-    const count = strikesForCancellation(hours);
-
     await ctx.db.insert("creativeStrikes", {
         creativeId: booking.creativeId,
         bookingId: booking._id,
-        count,
-        reason: reasonForCancellation(hours),
-        hoursBeforeStart: Math.max(0, Math.round(hours)),
+        count: strike.count,
+        reason: strike.reason,
+        hoursBeforeStart: strike.hoursBeforeStart,
     });
 
     const total = countStrikes(await getActiveStrikes(ctx, booking.creativeId));
@@ -84,7 +83,7 @@ export async function recordCancellationStrike(
         suspendedUntil = await suspendForStrikes(
             ctx,
             booking.creativeId,
-            `${STRIKE_LIMIT} cancellation strikes within ${STRIKE_WINDOW_DAYS} days`,
+            `${STRIKE_LIMIT} strikes within ${STRIKE_WINDOW_DAYS} days`,
         );
     }
 
@@ -92,10 +91,10 @@ export async function recordCancellationStrike(
         userId: booking.creativeId,
         title: reachedLimit
             ? "Strike limit reached"
-            : `You received ${count} strike${count === 1 ? "" : "s"}`,
+            : `You received ${strike.count} strike${strike.count === 1 ? "" : "s"}`,
         body: reachedLimit
             ? `You reached ${STRIKE_LIMIT} strikes, so your account is suspended for ${SUSPENSION_DAYS} days. You can appeal within ${APPEAL_DAYS} days by contacting support.`
-            : `Cancelling a confirmed booking gives a strike. You have ${total} of ${STRIKE_LIMIT} strikes. Strikes expire after ${STRIKE_WINDOW_DAYS} days.`,
+            : `${strike.because} You have ${total} of ${STRIKE_LIMIT} strikes. Strikes expire after ${STRIKE_WINDOW_DAYS} days.`,
         type: "BOOKING",
         meta: { screen: "booking_detail", id: booking._id },
     });
@@ -122,5 +121,37 @@ export async function recordCancellationStrike(
         );
     }
 
-    return { count, total, reachedLimit };
+    return { count: strike.count, total, reachedLimit };
+}
+
+/**
+ * Gives the creative the strike(s) for cancelling this booking. Only a
+ * booking they had accepted counts.
+ */
+export async function recordCancellationStrike(
+    ctx: MutationCtx,
+    booking: Doc<"bookings">,
+) {
+    if (!earnsStrike(booking)) return null;
+
+    const hours = hoursUntilStart(booking);
+    return await giveStrike(ctx, booking, {
+        count: strikesForCancellation(hours),
+        reason: reasonForCancellation(hours),
+        hoursBeforeStart: Math.max(0, Math.round(hours)),
+        because: "Cancelling a confirmed booking gives a strike.",
+    });
+}
+
+/** The strikes for a confirmed no-show. */
+export async function recordNoShowStrike(
+    ctx: MutationCtx,
+    booking: Doc<"bookings">,
+) {
+    return await giveStrike(ctx, booking, {
+        count: NO_SHOW_STRIKES,
+        reason: "NO_SHOW",
+        hoursBeforeStart: 0,
+        because: "Missing a confirmed booking gives strikes.",
+    });
 }

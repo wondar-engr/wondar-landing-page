@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { internalMutation, internalQuery } from "../../_generated/server";
 import { paidCharges } from "../../utils/helpers/cancellationRefund";
 import { alertAdmins } from "../../utils/helpers/adminAlerts";
+import { liftDebtSuspensionIfClear } from "../../utils/helpers/suspensions";
 
 export const getCancellationRefundData = internalQuery({
     args: { bookingId: v.id("bookings") },
@@ -115,5 +116,8 @@ export const applyDebtCollection = internalMutation({
             ],
             updatedAt: Date.now(),
         });
+        if (remaining === 0) {
+            await liftDebtSuspensionIfClear(ctx, debt.creativeId);
+        }
     },
 });

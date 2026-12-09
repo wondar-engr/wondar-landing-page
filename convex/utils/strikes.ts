@@ -12,7 +12,13 @@ export const SUSPENSION_DAYS = 30;
 export const APPEAL_DAYS = 14;
 export const LATE_CANCEL_HOURS = 48;
 
-export type StrikeReason = "CANCELLED_WITHIN_48H" | "CANCELLED_BEFORE_48H";
+export type StrikeReason =
+    | "CANCELLED_WITHIN_48H"
+    | "CANCELLED_BEFORE_48H"
+    | "NO_SHOW";
+
+/** A confirmed no-show counts like the worst cancellation. */
+export const NO_SHOW_STRIKES = 2;
 
 export type Standing = "GOOD" | "WARNING" | "LIMIT_REACHED";
 

@@ -1,12 +1,16 @@
-import { mutation, QueryCtx } from "../../../_generated/server";
+import { mutation, query, QueryCtx } from "../../../_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId } from "../../../auth";
 import { sendNotification } from "../../notifications";
 import { internal } from "@convex/_generated/api";
 import { formatDate, formatTime } from "@convex/utils/helpers/bookings";
 import { Doc } from "@convex/_generated/dataModel";
+import {
+    checkFrequentRescheduling,
+    getMaxReschedules,
+} from "../../../utils/helpers/reschedules";
+import { throwAppError } from "../../../utils/helpers/error";
 
-const MAX_RESCHEDULES = 2;
 const REQUEST_TTL_MS = 24 * 60 * 60 * 1000;
 
 function isBefore24h(dateBooked: number, startTime: number) {
@@ -14,6 +18,65 @@ function isBefore24h(dateBooked: number, startTime: number) {
     serviceDate.setHours(Math.floor(startTime / 60), startTime % 60, 0, 0);
     return serviceDate.getTime() - Date.now() >= 24 * 60 * 60 * 1000;
 }
+
+/** Why this booking can't be rescheduled right now, or null when it can. */
+async function rescheduleBlockReason(
+    ctx: QueryCtx,
+    booking: Doc<"bookings">,
+): Promise<string | null> {
+    if (
+        [
+            "IN_PROGRESS",
+            "COMPLETED",
+            "CANCELLED",
+            "REFUNDED",
+            "DISPUTE",
+        ].includes(booking.status)
+    ) {
+        return "This booking can't be rescheduled any more.";
+    }
+
+    if (!isBefore24h(booking.dateBooked, booking.startTime)) {
+        return "Rescheduling closes 24 hours before the appointment.";
+    }
+
+    const max = await getMaxReschedules(ctx);
+    const used = booking.rescheduleCount ?? 0;
+    if (used >= max) {
+        return max === 0
+            ? "Rescheduling is turned off right now."
+            : `This booking has already been rescheduled the most times allowed (${max}).`;
+    }
+
+    if (booking.rescheduleStatus === "REQUESTED") {
+        return "A reschedule request is already waiting for a reply.";
+    }
+
+    return null;
+}
+
+/** Lets the app show the Reschedule button as on or off, with the reason. */
+export const getRescheduleEligibility = query({
+    args: { bookingId: v.id("bookings") },
+    handler: async (ctx, { bookingId }) => {
+        const userId = await getAuthUserId(ctx);
+        if (!userId) return null;
+
+        const booking = await ctx.db.get(bookingId);
+        if (!booking) return null;
+        if (booking.clientId !== userId && booking.creativeId !== userId) {
+            return null;
+        }
+
+        const reason = await rescheduleBlockReason(ctx, booking);
+        return {
+            canReschedule: reason === null,
+            reason,
+            used: booking.rescheduleCount ?? 0,
+            max: await getMaxReschedules(ctx),
+        };
+    },
+});
 
 // ── Shared context fetcher ────────────────────────────────────────
 async function getRescheduleContext(ctx: QueryCtx, booking: Doc<"bookings">) {
@@ -60,32 +123,15 @@ export const requestReschedule = mutation({
         const isClient = booking.clientId === userId;
         if (!isClient) throw new Error("Only client can request reschedule");
 
-        if (
-            [
-                "IN_PROGRESS",
-                "COMPLETED",
-                "CANCELLED",
-                "REFUNDED",
-                "DISPUTE",
-            ].includes(booking.status)
-        ) {
-            throw new Error("Booking cannot be rescheduled at this stage");
-        }
-
-        if (!isBefore24h(booking.dateBooked, booking.startTime)) {
-            throw new Error(
-                "Reschedule must be requested at least 24 hours before service start",
-            );
-        }
-
-        if ((booking.rescheduleCount ?? 0) >= MAX_RESCHEDULES) {
-            throw new Error("Maximum reschedule limit reached");
-        }
+        const blocked = await rescheduleBlockReason(ctx, booking);
+        if (blocked) throwAppError(blocked);
 
         const service = await ctx.db.get(booking.serviceId);
         if (!service) throw new Error("Service not found");
 
         const newEndTime = newStartTime + service.duration;
+
+        await checkFrequentRescheduling(ctx, userId, bookingId);
 
         const record = {
             requestedBy: userId,

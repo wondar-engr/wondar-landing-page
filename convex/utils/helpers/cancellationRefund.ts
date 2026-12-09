@@ -18,15 +18,32 @@ export async function clientRefundPercent(
         .query("systemConfig")
         .withIndex("by_key", q => q.eq("key", "cancellation_policy"))
         .first();
+    const tiers = readRefundTiers(config?.value);
+    const timezone = booking.clientTimezone ?? "UTC";
     const startMs = bookingStartToUtcMs(
         booking.dateBooked,
         booking.startTime,
-        booking.clientTimezone ?? "UTC",
+        timezone,
     );
-    return refundPercentFor(
-        (startMs - atMs) / 3_600_000,
-        readRefundTiers(config?.value),
-    );
+    const now = refundPercentFor((startMs - atMs) / 3_600_000, tiers);
+
+    // Moving the booking never earns a better tier. Each approved
+    // reschedule keeps the tier the booking had when it was requested.
+    const keptFromReschedules = (booking.rescheduleHistory ?? [])
+        .filter(h => h.status === "APPROVED")
+        .map(h => {
+            const oldStartMs = bookingStartToUtcMs(
+                h.oldDateBooked,
+                h.oldStartTime,
+                timezone,
+            );
+            return refundPercentFor(
+                (oldStartMs - h.requestedAt) / 3_600_000,
+                tiers,
+            );
+        });
+
+    return Math.min(now, ...keptFromReschedules);
 }
 
 /** Payments on a booking that actually took money through Stripe. */
