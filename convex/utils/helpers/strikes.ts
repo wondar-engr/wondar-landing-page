@@ -1,0 +1,112 @@
+import type { Doc } from "../../_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import { internal } from "../../_generated/api";
+import { sendNotification } from "../../lib/notifications";
+import { bookingStartToUtcMs } from "../time";
+import {
+    APPEAL_DAYS,
+    STRIKE_LIMIT,
+    STRIKE_WINDOW_DAYS,
+    STRIKE_WINDOW_MS,
+    SUSPENSION_DAYS,
+    reasonForCancellation,
+    strikesForCancellation,
+} from "../strikes";
+
+/** A creative's strikes that still count: inside the 3 month window and not removed on appeal. */
+export async function getActiveStrikes(
+    ctx: QueryCtx,
+    creativeId: string,
+    now = Date.now(),
+): Promise<Doc<"creativeStrikes">[]> {
+    const all = await ctx.db
+        .query("creativeStrikes")
+        .withIndex("by_creative", q => q.eq("creativeId", creativeId))
+        .collect();
+    return all.filter(
+        s => !s.removedAt && s._creationTime >= now - STRIKE_WINDOW_MS,
+    );
+}
+
+export const countStrikes = (
+    strikes: Pick<Doc<"creativeStrikes">, "count">[],
+) => strikes.reduce((sum, s) => sum + s.count, 0);
+
+/** Hours from now until a booking starts (negative once it has started). */
+export function hoursUntilStart(
+    booking: Pick<
+        Doc<"bookings">,
+        "dateBooked" | "startTime" | "clientTimezone"
+    >,
+    now = Date.now(),
+) {
+    const startMs = bookingStartToUtcMs(
+        booking.dateBooked,
+        booking.startTime,
+        booking.clientTimezone ?? "UTC",
+    );
+    return (startMs - now) / (60 * 60 * 1000);
+}
+
+/** Only a booking the creative had accepted earns a strike when they cancel it. */
+export const earnsStrike = (booking: Pick<Doc<"bookings">, "status">) =>
+    booking.status === "CONFIRMED" || booking.status === "PAID";
+
+/**
+ * Gives the creative the strike(s) for cancelling this booking, tells them,
+ * and alerts the team when they reach the limit. Call before the booking's
+ * status is changed to CANCELLED.
+ */
+export async function recordCancellationStrike(
+    ctx: MutationCtx,
+    booking: Doc<"bookings">,
+) {
+    if (!earnsStrike(booking)) return null;
+
+    const hours = hoursUntilStart(booking);
+    const count = strikesForCancellation(hours);
+
+    await ctx.db.insert("creativeStrikes", {
+        creativeId: booking.creativeId,
+        bookingId: booking._id,
+        count,
+        reason: reasonForCancellation(hours),
+        hoursBeforeStart: Math.max(0, Math.round(hours)),
+    });
+
+    const total = countStrikes(await getActiveStrikes(ctx, booking.creativeId));
+    const reachedLimit = total >= STRIKE_LIMIT;
+
+    await sendNotification(ctx, {
+        userId: booking.creativeId,
+        title: reachedLimit
+            ? "Strike limit reached"
+            : `You received ${count} strike${count === 1 ? "" : "s"}`,
+        body: reachedLimit
+            ? `You now have ${total} strikes. Your account will be reviewed and may be suspended for ${SUSPENSION_DAYS} days. You can appeal within ${APPEAL_DAYS} days by contacting support.`
+            : `Cancelling a confirmed booking gives a strike. You have ${total} of ${STRIKE_LIMIT} strikes. Strikes expire after ${STRIKE_WINDOW_DAYS} days.`,
+        type: "BOOKING",
+        meta: { screen: "booking_detail", id: booking._id },
+    });
+
+    if (reachedLimit) {
+        await ctx.scheduler.runAfter(
+            0,
+            internal.lib.appActions.notifications.sendTelegramNotification,
+            {
+                text: [
+                    `🚨 CREATIVE STRIKE LIMIT REACHED`,
+                    ``,
+                    `Creative: ${booking.creativeId}`,
+                    `📋 Booking: ${booking._id}`,
+                    `🔢 Active strikes: ${total} of ${STRIKE_LIMIT}`,
+                    ``,
+                    `Review the account. Policy: ${SUSPENSION_DAYS} day suspension, ${APPEAL_DAYS} days to appeal.`,
+                ].join("\n"),
+                category: "ACCOUNTS",
+            },
+        );
+    }
+
+    return { count, total, reachedLimit };
+}

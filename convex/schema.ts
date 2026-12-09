@@ -677,6 +677,23 @@ const schema = defineSchema({
         .index("by_creative_status", ["creativeId", "status"])
         .index("by_booking", ["bookingId"]),
 
+    // Strikes for a creative who cancels a booking they had accepted.
+    // They count for 3 months. Support can remove one after an appeal.
+    creativeStrikes: defineTable({
+        creativeId: v.string(),
+        bookingId: v.id("bookings"),
+        count: v.number(), // 2 for cancelling within 48 hours, otherwise 1
+        reason: v.union(
+            v.literal("CANCELLED_WITHIN_48H"),
+            v.literal("CANCELLED_BEFORE_48H"),
+        ),
+        hoursBeforeStart: v.number(),
+        removedAt: v.optional(v.number()),
+        removedNote: v.optional(v.string()),
+    })
+        .index("by_creative", ["creativeId"])
+        .index("by_booking", ["bookingId"]),
+
     // NEW: platform profit ledger
     platformProfits: defineTable({
         bookingId: v.id("bookings"),

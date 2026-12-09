@@ -6,6 +6,13 @@ import {
     paidCharges,
 } from "../../../utils/helpers/cancellationRefund";
 import { balanceRefund, upfrontRefund } from "../../../utils/refundPolicy";
+import {
+    countStrikes,
+    earnsStrike,
+    getActiveStrikes,
+    hoursUntilStart,
+} from "../../../utils/helpers/strikes";
+import { STRIKE_LIMIT, strikesForCancellation } from "../../../utils/strikes";
 
 /**
  * What cancelling right now would do, for the person asking. Uses the same
@@ -51,12 +58,23 @@ export const getCancellationQuote = query({
             creativeReturn += share.creativeReturn;
         }
 
+        // What cancelling would cost the creative in strikes
+        const strikes = isCreative && earnsStrike(booking)
+            ? strikesForCancellation(hoursUntilStart(booking))
+            : 0;
+        const activeStrikes = isCreative
+            ? countStrikes(await getActiveStrikes(ctx, userId))
+            : 0;
+
         return {
             paid,
             tierPercent,
             clientRefund,
             // Only the creative needs to know what they'd give back
             creativeReturn: isCreative ? creativeReturn : null,
+            strikes,
+            activeStrikes,
+            strikeLimit: STRIKE_LIMIT,
         };
     },
 });

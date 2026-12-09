@@ -120,6 +120,7 @@ import type * as lib_user_creative_profileFns from "../lib/user/creative/profile
 import type * as lib_user_creative_quotes_mutations from "../lib/user/creative/quotes/mutations.js";
 import type * as lib_user_creative_quotes_queries from "../lib/user/creative/quotes/queries.js";
 import type * as lib_user_creative_service from "../lib/user/creative/service.js";
+import type * as lib_user_creative_strikeFns from "../lib/user/creative/strikeFns.js";
 import type * as lib_user_profile from "../lib/user/profile.js";
 import type * as lib_user_serviceCategories from "../lib/user/serviceCategories.js";
 import type * as lib_user_userSettings from "../lib/user/userSettings.js";
@@ -196,6 +197,7 @@ import type * as utils_helpers_creative from "../utils/helpers/creative.js";
 import type * as utils_helpers_error from "../utils/helpers/error.js";
 import type * as utils_helpers_incomingBalance from "../utils/helpers/incomingBalance.js";
 import type * as utils_helpers_profile from "../utils/helpers/profile.js";
+import type * as utils_helpers_strikes from "../utils/helpers/strikes.js";
 import type * as utils_helpers_stripe from "../utils/helpers/stripe.js";
 import type * as utils_helpers_stripeReversal from "../utils/helpers/stripeReversal.js";
 import type * as utils_helpers_telegramText from "../utils/helpers/telegramText.js";
@@ -206,6 +208,7 @@ import type * as utils_paymentConfig from "../utils/paymentConfig.js";
 import type * as utils_payoutFee from "../utils/payoutFee.js";
 import type * as utils_pendingRequest from "../utils/pendingRequest.js";
 import type * as utils_refundPolicy from "../utils/refundPolicy.js";
+import type * as utils_strikes from "../utils/strikes.js";
 import type * as utils_time from "../utils/time.js";
 import type * as utils_userSettings from "../utils/userSettings.js";
 import type * as utils_version from "../utils/version.js";
@@ -329,6 +332,7 @@ declare const fullApi: ApiFromModules<{
   "lib/user/creative/quotes/mutations": typeof lib_user_creative_quotes_mutations;
   "lib/user/creative/quotes/queries": typeof lib_user_creative_quotes_queries;
   "lib/user/creative/service": typeof lib_user_creative_service;
+  "lib/user/creative/strikeFns": typeof lib_user_creative_strikeFns;
   "lib/user/profile": typeof lib_user_profile;
   "lib/user/serviceCategories": typeof lib_user_serviceCategories;
   "lib/user/userSettings": typeof lib_user_userSettings;
@@ -405,6 +409,7 @@ declare const fullApi: ApiFromModules<{
   "utils/helpers/error": typeof utils_helpers_error;
   "utils/helpers/incomingBalance": typeof utils_helpers_incomingBalance;
   "utils/helpers/profile": typeof utils_helpers_profile;
+  "utils/helpers/strikes": typeof utils_helpers_strikes;
   "utils/helpers/stripe": typeof utils_helpers_stripe;
   "utils/helpers/stripeReversal": typeof utils_helpers_stripeReversal;
   "utils/helpers/telegramText": typeof utils_helpers_telegramText;
@@ -415,6 +420,7 @@ declare const fullApi: ApiFromModules<{
   "utils/payoutFee": typeof utils_payoutFee;
   "utils/pendingRequest": typeof utils_pendingRequest;
   "utils/refundPolicy": typeof utils_refundPolicy;
+  "utils/strikes": typeof utils_strikes;
   "utils/time": typeof utils_time;
   "utils/userSettings": typeof utils_userSettings;
   "utils/version": typeof utils_version;

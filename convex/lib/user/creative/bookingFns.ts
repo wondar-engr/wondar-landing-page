@@ -15,6 +15,7 @@ import { requireAuthUserId } from "@convex/utils/helpers/auth";
 import { checkAndFlagCancellations } from "@convex/utils/helpers/cancellations";
 import { throwAppError } from "@convex/utils/helpers/error";
 import { queueCancellationRefund } from "../../../utils/helpers/cancellationRefund";
+import { recordCancellationStrike } from "../../../utils/helpers/strikes";
 
 // ==========================================
 // GET CREATIVE BOOKINGS
@@ -610,6 +611,9 @@ export const cancelBooking = mutation({
 
         // Refund the client and take the creative's share back
         await queueCancellationRefund(ctx, booking, "CREATIVE");
+
+        // Cancelling a booking they accepted costs the creative a strike
+        await recordCancellationStrike(ctx, booking);
 
         await checkAndFlagCancellations(
             ctx,
