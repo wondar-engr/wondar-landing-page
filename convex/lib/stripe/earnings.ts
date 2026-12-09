@@ -6,6 +6,7 @@ import { getProfileByUserId } from "@convex/utils/helpers/profile";
 import { paginationOptsValidator } from "convex/server";
 import { TransactionStatusUnion } from "@convex/unions";
 import { netEarnings } from "../../utils/netEarnings";
+import { getIncomingTransactionIds } from "../../utils/helpers/incomingBalance";
 
 // Initialize Stripe
 const getStripe = () => {
@@ -107,6 +108,7 @@ export const getRecentTransactions = query({
         if (!userId) return [];
 
         const limit = args.limit ?? 10;
+        const incoming = await getIncomingTransactionIds(ctx, userId);
 
         const transactions = await ctx.db
             .query("transactions")
@@ -122,6 +124,7 @@ export const getRecentTransactions = query({
 
                 return {
                     ...tx,
+                    incoming: incoming.has(tx._id),
                     serviceName: service?.name ?? "Unknown Service",
                     clientName: `${client?.firstName ?? "Unknown"} ${client?.lastName ?? "Client"}`,
                     creativeName: `${creative?.firstName ?? "Unknown"} ${creative?.lastName ?? "Creative"}`,
@@ -156,6 +159,7 @@ export const getTransactions = query({
         if (!userId) return null;
 
         const limit = args.limit ?? 20;
+        const incoming = await getIncomingTransactionIds(ctx, userId);
 
         let query = ctx.db
             .query("transactions")
@@ -182,6 +186,7 @@ export const getTransactions = query({
 
                     return {
                         ...tx,
+                        incoming: incoming.has(tx._id),
                         serviceName: service?.name ?? "Unknown Service",
                         clientName: `${client?.firstName ?? "Unknown"} ${client?.lastName ?? "Client"}`,
                         creativeName: `${creative?.firstName ?? "Unknown"} ${creative?.lastName ?? "Creative"}`,
@@ -203,6 +208,7 @@ export const getCreativeTransactionsPaginated = query({
     handler: async (ctx, { paginationOpts, status }) => {
         const userId = await getAuthUserId(ctx);
         if (!userId) throw new Error("Unauthenticated");
+        const incoming = await getIncomingTransactionIds(ctx, userId);
 
         const result = await ctx.db
             .query("transactions")
@@ -242,6 +248,7 @@ export const getCreativeTransactionsPaginated = query({
             const client = clientMap[tx.clientId];
             return {
                 ...tx,
+                incoming: incoming.has(tx._id),
                 serviceName:
                     serviceMap[tx.serviceId]?.name ?? "Unknown Service",
                 clientName: client

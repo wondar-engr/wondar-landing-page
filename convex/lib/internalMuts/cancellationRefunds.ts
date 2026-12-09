@@ -60,13 +60,13 @@ export const finishCancellationRefund = internalMutation({
             args.error
                 ? [
                       `⚠️ CANCELLATION REFUND FAILED`,
-                      `📋 Order: ${booking.orderNo}`,
+                      `📋 Booking: ${booking._id}`,
                       `❗ ${args.error}`,
                       `Run scripts/cancelledRefunds to retry, or refund in Stripe.`,
                   ]
                 : [
                       `💸 CANCELLATION REFUND`,
-                      `📋 Order: ${booking.orderNo}`,
+                      `📋 Booking: ${booking._id}`,
                       `👤 Cancelled by: ${booking.cancellationRefund.cancelledBy}`,
                       `↩️ Client refunded: ${money(args.clientRefund)}`,
                       `🎨 Creative returns: ${money(args.creativeReturn)}`,

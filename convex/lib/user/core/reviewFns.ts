@@ -226,3 +226,41 @@ export const getMyReviews = query({
         return enriched;
     },
 });
+
+/** Reviews the signed-in user has written, newest first, with who they were about. */
+export const getReviewsIGave = query({
+    args: {},
+    handler: async ctx => {
+        const userId = await getAuthUserId(ctx);
+        if (!userId) return [];
+
+        const reviews = await ctx.db
+            .query("reviews")
+            .withIndex("by_author", q => q.eq("authorId", userId))
+            .order("desc")
+            .collect();
+
+        return await Promise.all(
+            reviews.map(async review => {
+                const target = await ctx.db
+                    .query("profiles")
+                    .withIndex("by_userId", q =>
+                        q.eq("userId", review.targetId),
+                    )
+                    .first();
+                const booking = await ctx.db.get(review.bookingId);
+                const service = booking
+                    ? await ctx.db.get(booking.serviceId)
+                    : null;
+
+                return {
+                    ...review,
+                    targetName:
+                        `${target?.firstName ?? ""} ${target?.lastName ?? ""}`.trim(),
+                    targetAvatar: target?.avatar,
+                    serviceName: service?.name,
+                };
+            }),
+        );
+    },
+});

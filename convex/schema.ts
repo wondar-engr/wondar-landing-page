@@ -485,6 +485,7 @@ const schema = defineSchema({
         completedBy: v.optional(BookingCompletedByUnion), // "CREATIVE" | "SYSTEM"
 
         startReminderStage: v.optional(v.number()), // 0, 1 (+5 min sent), 2 (+15 min sent)
+        pendingReminderHour: v.optional(v.number()), // last 'please respond' reminder sent to the creative, in hours after the request
         lastPaymentReminderAt: v.optional(v.number()),
         paymentFlaggedAt: v.optional(v.number()),
         clientReminderStage: v.optional(v.number()),

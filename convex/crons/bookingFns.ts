@@ -3,6 +3,11 @@ import { internalMutation } from "../_generated/server";
 import { internal } from "@convex/_generated/api";
 import { bookingStartToUtcMs, bookingEndToUtcMs } from "@convex/utils/time";
 import { getBookingContext } from "./bookingContext";
+import {
+    describeTimeLeft,
+    dueReminderHour,
+    pendingDeadlineMs,
+} from "../utils/pendingRequest";
 
 const GRACE_CREATIVE_NO_SHOW_MS = 30 * 60 * 1000;
 const GRACE_AUTO_COMPLETE_MS = 60 * 60 * 1000;
@@ -49,7 +54,11 @@ export const processBookingLifecycle = internalMutation({
             );
 
             // ── 1. PENDING expired ────────────────────────────────────
-            if (booking.status === "PENDING" && now > startMs) {
+            const pendingDeadline = pendingDeadlineMs(
+                booking._creationTime,
+                startMs,
+            );
+            if (booking.status === "PENDING" && now >= pendingDeadline) {
                 await ctx.db.patch(booking._id, {
                     status: "CANCELLED",
                     cancelledAt: now,
@@ -98,6 +107,27 @@ export const processBookingLifecycle = internalMutation({
                 );
 
                 continue;
+            }
+
+            // ── 1b. PENDING reminders to the creative ─────────────────
+            if (booking.status === "PENDING") {
+                const hour = dueReminderHour(
+                    now - booking._creationTime,
+                    booking.pendingReminderHour,
+                );
+                if (hour !== null) {
+                    await ctx.db.patch(booking._id, {
+                        pendingReminderHour: hour,
+                    });
+                    const info = await getBookingContext(ctx, booking);
+                    await sendNotification(ctx, {
+                        userId: booking.creativeId,
+                        title: "Booking request waiting",
+                        body: `${info.clientName} requested "${info.serviceName}". Please accept or decline. It expires in ${describeTimeLeft(pendingDeadline - now)}.`,
+                        type: "BOOKING",
+                        meta: { screen: "booking_detail", id: booking._id },
+                    });
+                }
             }
 
             // ── 2a. CONFIRMED + UPFRONT_PENDING — client never paid ───

@@ -125,9 +125,12 @@ export async function reduceCreativeFeeProfit(
             await ctx.db.patch(row._id, reversal);
         } else {
             await ctx.db.patch(row._id, { amount: row.amount - left });
-            const { _id, _creationTime, ...copy } = row;
             await ctx.db.insert("platformProfits", {
-                ...copy,
+                bookingId: row.bookingId,
+                transactionId: row.transactionId,
+                source: row.source,
+                currency: row.currency,
+                recognizedAt: row.recognizedAt,
                 amount: left,
                 ...reversal,
             });

@@ -4,6 +4,10 @@ import { internalAction } from "../../_generated/server";
 import { isDevDeployment } from "../../utils/devMode";
 import axios from "axios";
 import { internal } from "@convex/_generated/api";
+import {
+    findMentionedIds,
+    nameTheIds,
+} from "../../utils/helpers/telegramText";
 
 export type TelegramCategory =
     | "PAYMENTS"
@@ -44,7 +48,7 @@ export const sendTelegramNotification = internalAction({
             ),
         ),
     },
-    handler: async (_ctx, args) => {
+    handler: async (ctx, args) => {
         try {
             const category = args.category ?? "GENERAL";
             const envKey = CATEGORY_CHAT_IDS[category];
@@ -54,10 +58,31 @@ export const sendTelegramNotification = internalAction({
                 return false;
             }
 
+            // Swap booking, quote and user ids for names. A failed lookup
+            // must never stop the message, so it falls back to the raw text.
+            let text = args.text;
+            try {
+                const mentioned = findMentionedIds(text);
+                if (
+                    mentioned.bookingIds.length +
+                        mentioned.quoteIds.length +
+                        mentioned.userIds.length >
+                    0
+                ) {
+                    const names = await ctx.runQuery(
+                        internal.lib.appActions.telegramNames.describeIds,
+                        mentioned,
+                    );
+                    text = nameTheIds(text, names);
+                }
+            } catch (err) {
+                console.log("[TELEGRAM_NAMES_ERR]:", err);
+            }
+
             const TELEGRAM_API = `https://api.telegram.org/bot${process.env.TG_BOT_KEY}`;
             await axios.post(`${TELEGRAM_API}/sendMessage`, {
                 chat_id: chatId,
-                text: `${isDevDeployment() ? "[DEV] " : ""}${args.text}\n\n🕐 ${new Date().toUTCString()}`,
+                text: `${isDevDeployment() ? "[DEV] " : ""}${text}\n\n🕐 ${new Date().toUTCString()}`,
             });
             return true;
         } catch (err) {
