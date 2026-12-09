@@ -1,5 +1,6 @@
 import { query } from "../../../_generated/server";
 import { v } from "convex/values";
+import { readRefundTiers } from "../../../utils/refundPolicy";
 
 // Public-safe keys users can read
 const USER_VISIBLE_CONFIG_KEYS = [
@@ -51,6 +52,7 @@ export const getUserSystemConfig = query({
                 maxPercent: Number(map.booking_fee_percent_max ?? 50),
                 refundable: Boolean(map.booking_fee_refundable ?? false),
                 cancellationPolicy: map.cancellation_policy ?? null,
+                refundTiers: readRefundTiers(map.cancellation_policy),
             },
             currency: {
                 default: String(map.default_currency ?? "usd"),

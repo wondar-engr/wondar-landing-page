@@ -230,13 +230,17 @@ const schema = defineSchema({
     }).index("by_userId", ["userId"]),
     userSuspensions: defineTable({
         userId: v.string(), // BetterAuth ID
-        adminId: v.id("profiles"), // The admin who issued the suspension
+        adminId: v.optional(v.id("profiles")), // The admin who issued it. Empty when the system did
         reason: v.string(),
         lengthInDays: v.number(),
         start: v.number(), // Unix timestamp (Date.now())
         end: v.number(), // Unix timestamp
         status: SuspensionStatusUnion,
-    }).index("by_userId", ["userId"]),
+        // STRIKES when the creative reached the strike limit
+        source: v.optional(v.union(v.literal("ADMIN"), v.literal("STRIKES"))),
+    })
+        .index("by_userId", ["userId"])
+        .index("by_status_end", ["status", "end"]),
     media: defineTable({
         userId: v.string(), // BetterAuth ID (Foreign Key)
         type: MediaTypeUnion, // e.g., "image", "video", "audio", "document"

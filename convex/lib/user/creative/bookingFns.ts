@@ -12,7 +12,6 @@ import {
 } from "@convex/utils/helpers/bookings";
 import { bookingEndToUtcMs, bookingStartToUtcMs } from "@convex/utils/time";
 import { requireAuthUserId } from "@convex/utils/helpers/auth";
-import { checkAndFlagCancellations } from "@convex/utils/helpers/cancellations";
 import { throwAppError } from "@convex/utils/helpers/error";
 import { queueCancellationRefund } from "../../../utils/helpers/cancellationRefund";
 import { recordCancellationStrike } from "../../../utils/helpers/strikes";
@@ -615,12 +614,6 @@ export const cancelBooking = mutation({
         // Cancelling a booking they accepted costs the creative a strike
         await recordCancellationStrike(ctx, booking);
 
-        await checkAndFlagCancellations(
-            ctx,
-            creativeId,
-            "CREATIVE",
-            booking.orderNo,
-        );
 
         // ── Fetch context ─────────────────────────────────────────
         const [creativeProfile, clientProfile, service] = await Promise.all([

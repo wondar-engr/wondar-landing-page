@@ -1,9 +1,11 @@
 import { MutationCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 
+// Creatives get strikes instead (see strikes.ts). Clients are flagged for
+// the admin to review.
 const CREATIVE_CANCEL_LIMIT = 3;
-const CLIENT_CANCEL_LIMIT = 5;
-const WINDOW_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const CLIENT_CANCEL_LIMIT = 3;
+const WINDOW_MS = 90 * 24 * 60 * 60 * 1000; // 3 months
 
 export async function checkAndFlagCancellations(
     ctx: MutationCtx,
@@ -60,7 +62,7 @@ export async function checkAndFlagCancellations(
                     `👤 User ID: ${userId}`,
                     `🎭 Role: ${role}`,
                     `📋 Booking: #${bookingOrderNo}`,
-                    `🔢 Cancellations (30 days): ${count}`,
+                    `🔢 Cancellations (3 months): ${count}`,
                     `⚠️ Threshold: ${limit}`,
                     ``,
                     `Review this account in the admin dashboard.`,

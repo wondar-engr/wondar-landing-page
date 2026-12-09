@@ -40,6 +40,13 @@ crons.cron(
     internal.crons.bookingReminders.sendClientReminders,
 );
 
+// Brings suspended accounts back when their suspension is over
+crons.cron(
+    "end-expired-suspensions",
+    "*/15 * * * *",
+    internal.crons.suspensions.endExpiredSuspensions,
+);
+
 // Catches payouts whose webhook never arrived (stuck PENDING / IN_TRANSIT)
 crons.cron(
     "reconcile-open-payouts",

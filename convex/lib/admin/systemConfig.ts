@@ -2,6 +2,7 @@ import { mutation, query } from "../../_generated/server";
 import { SystemConfigCategoryUnion } from "../../unions";
 import { v } from "convex/values";
 import { requireAccessProfile } from "../../utils/helpers/auth";
+import { validateRefundTiers } from "../../utils/refundPolicy";
 
 /**
  * Get a single config value by key
@@ -90,6 +91,11 @@ export const updateConfig = mutation({
 
     if (!config.isEditable) {
       throw new Error(`Config is not editable: ${args.key}`);
+    }
+
+    if (args.key === "cancellation_policy") {
+      const problem = validateRefundTiers(args.value);
+      if (problem) throw new Error(problem);
     }
 
     await ctx.db.patch(config._id, {

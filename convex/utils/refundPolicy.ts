@@ -16,10 +16,11 @@ export interface RefundTier {
   label?: string;
 }
 
+// Used only when the admin setting `cancellation_policy` is missing or broken.
+// The real tiers are set in the admin under Settings > Bookings.
 export const DEFAULT_REFUND_TIERS: RefundTier[] = [
   { hoursBeforeAppointment: 48, refundPercent: 100 },
-  { hoursBeforeAppointment: 24, refundPercent: 50 },
-  { hoursBeforeAppointment: 12, refundPercent: 25 },
+  { hoursBeforeAppointment: 12, refundPercent: 50 },
   { hoursBeforeAppointment: 0, refundPercent: 0 },
 ];
 
@@ -37,6 +38,44 @@ export function readRefundTiers(value: unknown): RefundTier[] {
       t.refundPercent <= 100,
   );
   return valid ? (tiers as RefundTier[]) : DEFAULT_REFUND_TIERS;
+}
+
+/** A reason the tiers can't be saved, or null when they are fine. */
+export function validateRefundTiers(value: unknown): string | null {
+  const tiers = (value as { tiers?: unknown } | null | undefined)?.tiers;
+  if (!Array.isArray(tiers) || tiers.length === 0) {
+    return "Add at least one refund tier.";
+  }
+  const list = tiers as Partial<RefundTier>[];
+  for (const t of list) {
+    if (
+      typeof t.hoursBeforeAppointment !== "number" ||
+      typeof t.refundPercent !== "number" ||
+      t.hoursBeforeAppointment < 0 ||
+      t.refundPercent < 0 ||
+      t.refundPercent > 100
+    ) {
+      return "Each tier needs hours (0 or more) and a refund between 0 and 100.";
+    }
+  }
+  const hours = list.map((t) => t.hoursBeforeAppointment as number);
+  if (new Set(hours).size !== hours.length) {
+    return "Two tiers can't start at the same number of hours.";
+  }
+  if (!hours.includes(0)) {
+    return "Include a tier for 0 hours so every cancellation has a rule.";
+  }
+  const byHours = [...list].sort(
+    (a, b) =>
+      (b.hoursBeforeAppointment as number) -
+      (a.hoursBeforeAppointment as number),
+  );
+  for (let i = 1; i < byHours.length; i++) {
+    if ((byHours[i].refundPercent as number) > (byHours[i - 1].refundPercent as number)) {
+      return "Closer to the appointment can't refund more than earlier.";
+    }
+  }
+  return null;
 }
 
 /** Percent of the booking fee refunded when this long remains. */

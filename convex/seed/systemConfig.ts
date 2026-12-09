@@ -110,14 +110,9 @@ const DEFAULT_CONFIG: Array<{
                     label: "Full refund",
                 },
                 {
-                    hoursBeforeAppointment: 24,
+                    hoursBeforeAppointment: 12,
                     refundPercent: 50,
                     label: "Half refund",
-                },
-                {
-                    hoursBeforeAppointment: 12,
-                    refundPercent: 25,
-                    label: "Quarter refund",
                 },
                 {
                     hoursBeforeAppointment: 0,

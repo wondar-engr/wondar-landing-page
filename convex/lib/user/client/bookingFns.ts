@@ -357,8 +357,13 @@ export const getAvailableTimeSlots = query({
         serviceId: v.id("services"),
         dateBooked: v.number(),
         dayOfWeek: v.number(), // 0-6, sent from frontend
+        // When rescheduling: the booking being moved, so it doesn't block its own slot
+        excludeBookingId: v.optional(v.id("bookings")),
     },
-    handler: async (ctx, { creativeId, serviceId, dateBooked, dayOfWeek }) => {
+    handler: async (
+        ctx,
+        { creativeId, serviceId, dateBooked, dayOfWeek, excludeBookingId },
+    ) => {
         const service = await ctx.db.get(serviceId);
         if (!service) return [];
 
@@ -375,16 +380,18 @@ export const getAvailableTimeSlots = query({
         if (!dayAvailability) return [];
 
         // Get existing bookings for this day
-        const existingBookings = await ctx.db
-            .query("bookings")
-            .withIndex("by_creative", q => q.eq("creativeId", creativeId))
-            .filter(q =>
-                q.and(
-                    q.eq(q.field("dateBooked"), dateBooked),
-                    q.neq(q.field("status"), "CANCELLED"),
-                ),
-            )
-            .collect();
+        const existingBookings = (
+            await ctx.db
+                .query("bookings")
+                .withIndex("by_creative", q => q.eq("creativeId", creativeId))
+                .filter(q =>
+                    q.and(
+                        q.eq(q.field("dateBooked"), dateBooked),
+                        q.neq(q.field("status"), "CANCELLED"),
+                    ),
+                )
+                .collect()
+        ).filter(b => b._id !== excludeBookingId);
 
         const duration = service.duration;
         const buffer = service.bufferTime || 0;

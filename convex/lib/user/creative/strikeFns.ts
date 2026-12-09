@@ -43,7 +43,8 @@ export const getMyStanding = query({
         );
 
         return {
-            activeStrikes,
+            // Never shown above the limit, even if the last cancellation went over it
+            activeStrikes: Math.min(activeStrikes, STRIKE_LIMIT),
             limit: STRIKE_LIMIT,
             windowDays: STRIKE_WINDOW_DAYS,
             suspensionDays: SUSPENSION_DAYS,

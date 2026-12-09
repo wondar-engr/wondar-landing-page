@@ -12,7 +12,11 @@ import {
     getActiveStrikes,
     hoursUntilStart,
 } from "../../../utils/helpers/strikes";
-import { STRIKE_LIMIT, strikesForCancellation } from "../../../utils/strikes";
+import {
+    STRIKE_LIMIT,
+    SUSPENSION_DAYS,
+    strikesForCancellation,
+} from "../../../utils/strikes";
 
 /**
  * What cancelling right now would do, for the person asking. Uses the same
@@ -75,6 +79,7 @@ export const getCancellationQuote = query({
             strikes,
             activeStrikes,
             strikeLimit: STRIKE_LIMIT,
+            suspensionDays: SUSPENSION_DAYS,
         };
     },
 });

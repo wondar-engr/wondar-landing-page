@@ -14,7 +14,8 @@ export const getMyActiveSuspension = query({
             .order("desc")
             .first();
 
-        if (!suspension) return null;
+        // The cron ends it within minutes of its end time
+        if (!suspension || suspension.end <= Date.now()) return null;
 
         return {
             reason: suspension.reason,

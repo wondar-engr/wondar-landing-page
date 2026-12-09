@@ -2,6 +2,7 @@ import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import { sendNotification } from "../../lib/notifications";
+import { getActiveSuspension, suspendForStrikes } from "./suspensions";
 import { bookingStartToUtcMs } from "../time";
 import {
     APPEAL_DAYS,
@@ -77,13 +78,23 @@ export async function recordCancellationStrike(
     const total = countStrikes(await getActiveStrikes(ctx, booking.creativeId));
     const reachedLimit = total >= STRIKE_LIMIT;
 
+    // Reaching the limit suspends the account
+    let suspendedUntil: number | null = null;
+    if (reachedLimit && !(await getActiveSuspension(ctx, booking.creativeId))) {
+        suspendedUntil = await suspendForStrikes(
+            ctx,
+            booking.creativeId,
+            `${STRIKE_LIMIT} cancellation strikes within ${STRIKE_WINDOW_DAYS} days`,
+        );
+    }
+
     await sendNotification(ctx, {
         userId: booking.creativeId,
         title: reachedLimit
             ? "Strike limit reached"
             : `You received ${count} strike${count === 1 ? "" : "s"}`,
         body: reachedLimit
-            ? `You now have ${total} strikes. Your account will be reviewed and may be suspended for ${SUSPENSION_DAYS} days. You can appeal within ${APPEAL_DAYS} days by contacting support.`
+            ? `You reached ${STRIKE_LIMIT} strikes, so your account is suspended for ${SUSPENSION_DAYS} days. You can appeal within ${APPEAL_DAYS} days by contacting support.`
             : `Cancelling a confirmed booking gives a strike. You have ${total} of ${STRIKE_LIMIT} strikes. Strikes expire after ${STRIKE_WINDOW_DAYS} days.`,
         type: "BOOKING",
         meta: { screen: "booking_detail", id: booking._id },
@@ -95,13 +106,16 @@ export async function recordCancellationStrike(
             internal.lib.appActions.notifications.sendTelegramNotification,
             {
                 text: [
-                    `🚨 CREATIVE STRIKE LIMIT REACHED`,
+                    `🚨 CREATIVE SUSPENDED: STRIKE LIMIT REACHED`,
                     ``,
                     `Creative: ${booking.creativeId}`,
                     `📋 Booking: ${booking._id}`,
                     `🔢 Active strikes: ${total} of ${STRIKE_LIMIT}`,
+                    suspendedUntil
+                        ? `⏳ Suspended until ${new Date(suspendedUntil).toUTCString()}`
+                        : `⏳ Already suspended`,
                     ``,
-                    `Review the account. Policy: ${SUSPENSION_DAYS} day suspension, ${APPEAL_DAYS} days to appeal.`,
+                    `Appeals within ${APPEAL_DAYS} days. A strike can be removed in the admin (user page).`,
                 ].join("\n"),
                 category: "ACCOUNTS",
             },

@@ -3,6 +3,7 @@ import { mutation, query } from "../../_generated/server";
 import { getAuthUserId } from "../../auth";
 import { CustomError } from "../../utils/errorUtils";
 import { requireAccessProfile } from "../../utils/helpers/auth";
+import { liftSuspension } from "../../utils/helpers/suspensions";
 
 export const getUsers = query({
   args: {
@@ -322,17 +323,13 @@ export const revokeSuspension = mutation({
         throw new CustomError("User not found");
       }
 
-      const profileId = user._id;
-      // Update suspension status
-      await ctx.db.patch(suspensionId, {
-        status: "REVOKED",
-      });
+      const suspension = await ctx.db.get(suspensionId);
+      if (!suspension) {
+        throw new CustomError("Suspension not found");
+      }
 
-      // Update user status back to active
-      await ctx.db.patch(profileId, {
-        accountStatus: "ACTIVE",
-        updatedAt: Date.now(),
-      });
+      // Ends it and puts the account (and creative profile) back to active
+      await liftSuspension(ctx, suspension, "REVOKED");
 
       return { status: true };
     } catch (err: unknown) {
