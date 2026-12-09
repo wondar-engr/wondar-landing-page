@@ -12,6 +12,7 @@ import {
 import { internal } from "@convex/_generated/api";
 import { checkAndFlagCancellations } from "@convex/utils/helpers/cancellations";
 import { throwAppError } from "@convex/utils/helpers/error";
+import { queueCancellationRefund } from "../../../utils/helpers/cancellationRefund";
 
 // ==========================================
 // HELPERS
@@ -436,12 +437,26 @@ export const cancelBooking = mutation({
         if (booking.status === "COMPLETED" || booking.status === "CANCELLED") {
             throwAppError("Cannot cancel this booking");
         }
+        // Cancelling refunds money, so not once the work has started or while
+        // a dispute is being reviewed
+        if (booking.status === "IN_PROGRESS" || booking.status === "DISPUTE") {
+            throwAppError(
+                "This booking can't be cancelled now. Please open a dispute or contact support.",
+            );
+        }
 
         await ctx.db.patch(bookingId, {
             status: "CANCELLED",
             cancel: { by: clientId, reason, date: Date.now() },
             updatedAt: Date.now(),
         });
+
+        // Refund the client and take the creative's share back
+        const refunding = await queueCancellationRefund(
+            ctx,
+            booking,
+            "CLIENT",
+        );
 
         await checkAndFlagCancellations(
             ctx,
@@ -523,9 +538,11 @@ export const cancelBooking = mutation({
                     `📝 Reason: ${reason}`,
                     ``,
                     `💰 Payment Phase: ${booking.paymentPhase}`,
-                    hasClientPaid(booking.paymentPhase)
-                        ? `⚠️ Client has already paid (${booking.paymentPhase}). Review refund.`
-                        : `ℹ️ No payment was taken.`,
+                    refunding
+                        ? `↩️ Refund is being processed automatically.`
+                        : hasClientPaid(booking.paymentPhase)
+                          ? `⚠️ Marked paid (${booking.paymentPhase}) with no Stripe payment. Review.`
+                          : `ℹ️ No payment was taken.`,
                 ]
                     .filter(Boolean)
                     .join("\n"),

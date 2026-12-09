@@ -3,6 +3,7 @@ import { internalMutation } from "../_generated/server";
 import { v } from "convex/values";
 import { internal } from "@convex/_generated/api";
 import { recordPlatformProfits, reversePlatformProfits } from "./ledger";
+import { queueCancellationRefund } from "../utils/helpers/cancellationRefund";
 
 // ==========================================
 // ACCOUNT EVENTS
@@ -168,6 +169,28 @@ export const handlePaymentSucceeded = internalMutation({
 
         // Wondar's fee stays in the platform balance, so record it here
         await recordPlatformProfits(ctx, transaction, booking);
+
+        if (booking.status === "CANCELLED") {
+            // Paid just as the booking was cancelled: give it back
+            await queueCancellationRefund(
+                ctx,
+                booking,
+                booking.cancel?.by === booking.creativeId
+                    ? "CREATIVE"
+                    : "CLIENT",
+                booking.cancel?.date,
+            );
+        } else {
+            // Take anything the creative owes out of this payment
+            await ctx.scheduler.runAfter(
+                0,
+                internal.lib.stripe.refundActions.collectDebtsFromPayment,
+                {
+                    creativeId: booking.creativeId,
+                    stripePaymentIntentId: args.stripePaymentIntentId,
+                },
+            );
+        }
 
         if (transaction.phase === "UPFRONT") {
             await ctx.db.patch(booking._id, {

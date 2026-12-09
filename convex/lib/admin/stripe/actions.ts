@@ -5,6 +5,8 @@ import { action, internalAction } from "../../../_generated/server";
 import { internal } from "../../../_generated/api";
 import { getStripe } from "../../stripe/index";
 import { DisputeOutcomeUnion } from "@convex/unions";
+import { proportionalReturn } from "../../../utils/refundPolicy";
+import { takeBackFromCreative } from "../../../utils/helpers/stripeReversal";
 
 export const issueStripeRefund = internalAction({
   args: {
@@ -52,11 +54,36 @@ export const issueStripeRefund = internalAction({
       });
       refundId = refund.id;
 
+      // The creative gives back the same proportion of their share
+      const creativeReturn = Math.max(
+        0,
+        Math.min(
+          proportionalReturn(
+            args.amount,
+            upfrontTx,
+            booking.platformClientFeeAmount ?? 0,
+          ),
+          upfrontTx.creativeEarnings - (upfrontTx.creativeReturned ?? 0),
+        ),
+      );
+      const stripeAccount = await ctx.runQuery(
+        internal.lib.internalQueries.stripe.getStripeAccount,
+        { userId: booking.creativeId },
+      );
+      const reversed = await takeBackFromCreative(stripe, {
+        paymentIntentId: upfrontTx.stripePaymentIntentId,
+        amount: creativeReturn,
+        stripeAccountId: stripeAccount?.stripeAccountId ?? null,
+        idempotencyKey: `admin-reversal-${refund.id}`,
+      });
+
       // Write the refund down: refunds row, transaction status and total
       await ctx.runMutation(internal.lib.internalMuts.refunds.recordRefund, {
         stripePaymentIntentId: upfrontTx.stripePaymentIntentId,
         stripeRefundId: refund.id,
         amount: args.amount,
+        creativeReturn,
+        reversed,
         reason:
           booking.disputeReason === "CLIENT_NO_PAY" ? "NO_SHOW" : "SERVICE_ISSUE",
         reasonDetails: args.resolutionNote,

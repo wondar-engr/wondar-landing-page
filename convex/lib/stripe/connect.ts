@@ -1,6 +1,6 @@
 "use node";
 
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { action } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import { getStripe } from "./index";
@@ -467,6 +467,28 @@ export const requestPayout = action({
         }
 
         const stripe = getStripe();
+
+        // Money owed from refunds can't be withdrawn
+        const debts = await ctx.runQuery(
+            internal.lib.internalMuts.cancellationRefunds.getOpenDebts,
+            { creativeId: userId },
+        );
+        const owed = debts.reduce((total, d) => total + d.remaining, 0);
+        if (owed > 0) {
+            const balance = await stripe.balance.retrieve(
+                {},
+                { stripeAccount: stripeAccount.stripeAccountId },
+            );
+            const withdrawable = Math.max(
+                0,
+                extractBalance(balance).availableBalance - owed,
+            );
+            if (amount > withdrawable) {
+                throw new ConvexError(
+                    `You owe $${(owed / 100).toFixed(2)} from a refunded booking. You can withdraw up to $${(withdrawable / 100).toFixed(2)}.`,
+                );
+            }
+        }
 
         // Instant payouts go to a debit card that Stripe says supports them.
         // Send to that card explicitly, so a bank account that happens to be

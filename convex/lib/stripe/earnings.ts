@@ -5,6 +5,7 @@ import { getAuthUserId } from "../../../convex/auth";
 import { getProfileByUserId } from "@convex/utils/helpers/profile";
 import { paginationOptsValidator } from "convex/server";
 import { TransactionStatusUnion } from "@convex/unions";
+import { netEarnings } from "../../utils/netEarnings";
 
 // Initialize Stripe
 const getStripe = () => {
@@ -45,28 +46,44 @@ export const getEarningsSummary = query({
         const recentTx = await ctx.db
             .query("transactions")
             .withIndex("by_creativeId", q => q.eq("creativeId", userId))
-            .filter(q => q.eq(q.field("status"), "SUCCEEDED"))
+            .filter(q =>
+                q.or(
+                    q.eq(q.field("status"), "SUCCEEDED"),
+                    q.eq(q.field("status"), "PARTIALLY_REFUNDED"),
+                    q.eq(q.field("status"), "REFUNDED"),
+                ),
+            )
             .take(500);
+
+        // Owed from refunds their balance couldn't cover
+        const debts = await ctx.db
+            .query("creativeDebts")
+            .withIndex("by_creative_status", q =>
+                q.eq("creativeId", userId).eq("status", "OPEN"),
+            )
+            .collect();
+        const amountOwed = debts.reduce((sum, d) => sum + d.remaining, 0);
 
         let totalEarnings = 0;
         let thisMonthEarnings = 0;
         let lastMonthEarnings = 0;
 
         for (const tx of recentTx) {
-            totalEarnings += tx.creativeEarnings;
+            totalEarnings += netEarnings(tx);
             if (tx._creationTime >= thisMonthStart.getTime()) {
-                thisMonthEarnings += tx.creativeEarnings;
+                thisMonthEarnings += netEarnings(tx);
             } else if (
                 tx._creationTime >= lastMonthStart.getTime() &&
                 tx._creationTime <= lastMonthEnd.getTime()
             ) {
-                lastMonthEarnings += tx.creativeEarnings;
+                lastMonthEarnings += netEarnings(tx);
             }
         }
 
         return {
             // ← Real balance from Stripe via webhook sync
             availableBalance: stripeAccount?.balance ?? 0,
+            amountOwed,
             // Stripe's own figure. Don't estimate a holding period here.
             pendingBalance: stripeAccount?.pendingBalance ?? 0,
             totalEarnings,

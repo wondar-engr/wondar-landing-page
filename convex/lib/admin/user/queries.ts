@@ -1,9 +1,17 @@
 import { v } from "convex/values";
-import { query, type QueryCtx } from "../../../_generated/server";
+import {
+  mutation,
+  query,
+  type QueryCtx,
+} from "../../../_generated/server";
 import { paginationOptsValidator } from "convex/server";
 import { getAuthUserId } from "@convex/auth";
 import { Id } from "../../../_generated/dataModel";
-import { requireAdminProfile } from "../../../utils/helpers/auth";
+import {
+  requireAccessProfile,
+  requireAdminProfile,
+} from "../../../utils/helpers/auth";
+import { netEarnings } from "../../../utils/netEarnings";
 
 // Lightweight — just the profile
 export const getUserById = query({
@@ -203,7 +211,7 @@ export const getUserMoneySummary = query({
       (p) => p.status !== "FAILED" && p.status !== "CANCELED",
     );
 
-    const netEarned = sum(creativeTx.map((t) => t.creativeEarnings));
+    const netEarned = sum(creativeTx.map(netEarnings));
     const paidOut = sum(livePayouts.map((p) => p.amount));
 
     return {
@@ -254,7 +262,7 @@ export const listUserEarnings = query({
           status: t.status,
           offline: t.source === "OFFLINE",
           charged: t.totalCharged,
-          creativeEarnings: t.creativeEarnings,
+          creativeEarnings: netEarnings(t),
           refunded: t.refundedAmount ?? 0,
           at: t.completedAt ?? t._creationTime,
         })),
@@ -394,5 +402,45 @@ export const getClientDetails = query({
       completedCount: bookings.filter((b) => b.status === "COMPLETED").length,
       cancelledCount: bookings.filter((b) => b.status === "CANCELLED").length,
     };
+  },
+});
+
+// What a creative still owes from refunds
+export const getUserDebts = query({
+  args: { userId: v.string() },
+  handler: async (ctx, { userId }) => {
+    await requireAdminProfile(ctx);
+
+    const debts = await ctx.db
+      .query("creativeDebts")
+      .withIndex("by_creative_status", (q) => q.eq("creativeId", userId))
+      .collect();
+
+    return await Promise.all(
+      debts.map(async (d) => ({
+        _id: d._id,
+        bookingId: d.bookingId,
+        orderNo: await bookingOrderNo(ctx, d.bookingId),
+        amount: d.amount,
+        remaining: d.remaining,
+        status: d.status,
+        at: d._creationTime,
+      })),
+    );
+  },
+});
+
+export const writeOffDebt = mutation({
+  args: { debtId: v.id("creativeDebts"), note: v.string() },
+  handler: async (ctx, { debtId, note }) => {
+    const admin = await requireAccessProfile(ctx, "payments");
+    const debt = await ctx.db.get(debtId);
+    if (!debt || debt.status !== "OPEN") return;
+
+    await ctx.db.patch(debtId, {
+      status: "WRITTEN_OFF",
+      writeOffNote: `${note} (by ${admin.email})`,
+      updatedAt: Date.now(),
+    });
   },
 });

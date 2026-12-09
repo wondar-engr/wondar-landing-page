@@ -381,6 +381,25 @@ const schema = defineSchema({
         ),
 
         // Rescheduling details
+        // Money side of a cancellation, for bookings that had been paid
+        cancellationRefund: v.optional(
+            v.object({
+                status: v.union(
+                    v.literal("PENDING"),
+                    v.literal("DONE"),
+                    v.literal("FAILED"),
+                ),
+                cancelledBy: v.union(
+                    v.literal("CLIENT"),
+                    v.literal("CREATIVE"),
+                ),
+                tierPercent: v.number(),
+                clientRefund: v.optional(v.number()),
+                creativeReturn: v.optional(v.number()),
+                error: v.optional(v.string()),
+                updatedAt: v.number(),
+            }),
+        ),
         rescheduleStatus: v.optional(RescheduleStatusUnion),
         rescheduleCount: v.optional(v.number()),
         rescheduleRequest: v.optional(
@@ -600,6 +619,9 @@ const schema = defineSchema({
         status: TransactionStatusUnion,
         // Refund info
         refundedAmount: v.optional(v.number()),
+        // Taken back from (or owed by) the creative on this charge
+        creativeReturned: v.optional(v.number()),
+        cancellationRefundedAt: v.optional(v.number()),
         refundReason: v.optional(v.string()),
         refundedAt: v.optional(v.number()),
 
@@ -626,6 +648,33 @@ const schema = defineSchema({
         .index("by_stripeChargeId", ["stripeChargeId"])
         .index("by_status", ["status"])
         .index("by_booking_phase", ["bookingId", "phase"]),
+
+    // What a creative still owes after a refund their balance couldn't cover.
+    // Collected from their next booking payment.
+    creativeDebts: defineTable({
+        creativeId: v.string(),
+        bookingId: v.id("bookings"),
+        transactionId: v.id("transactions"),
+        currency: v.string(),
+        amount: v.number(), // cents originally owed
+        remaining: v.number(),
+        status: v.union(
+            v.literal("OPEN"),
+            v.literal("SETTLED"),
+            v.literal("WRITTEN_OFF"),
+        ),
+        collections: v.array(
+            v.object({
+                amount: v.number(),
+                at: v.number(),
+                stripeReversalId: v.string(),
+            }),
+        ),
+        writeOffNote: v.optional(v.string()),
+        updatedAt: v.number(),
+    })
+        .index("by_creative_status", ["creativeId", "status"])
+        .index("by_booking", ["bookingId"]),
 
     // NEW: platform profit ledger
     platformProfits: defineTable({

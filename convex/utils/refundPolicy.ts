@@ -1,0 +1,138 @@
+// The refund rules, in one place. Used by the backend to move money and by the
+// app to show the client what they would get back before they cancel.
+//
+// - Wondar's client-side platform fee is never refunded.
+// - Client cancels: the time tiers apply to the booking fee. The creative gives
+//   back the same share of what they received, and Wondar gives up the same
+//   share of its creative fee.
+// - Creative cancels: the client gets everything back except the platform fee,
+//   and the creative covers all of it, including Wondar's creative fee.
+// - A paid remaining balance is always refunded in full.
+
+export interface RefundTier {
+  hoursBeforeAppointment: number;
+  refundPercent: number;
+  label?: string;
+}
+
+export const DEFAULT_REFUND_TIERS: RefundTier[] = [
+  { hoursBeforeAppointment: 48, refundPercent: 100 },
+  { hoursBeforeAppointment: 24, refundPercent: 50 },
+  { hoursBeforeAppointment: 12, refundPercent: 25 },
+  { hoursBeforeAppointment: 0, refundPercent: 0 },
+];
+
+export type CancelledBy = "CLIENT" | "CREATIVE";
+
+/** Tiers from admin settings, or the defaults when missing or malformed. */
+export function readRefundTiers(value: unknown): RefundTier[] {
+  const tiers = (value as { tiers?: unknown } | null | undefined)?.tiers;
+  if (!Array.isArray(tiers) || tiers.length === 0) return DEFAULT_REFUND_TIERS;
+  const valid = tiers.every(
+    (t: Partial<RefundTier>) =>
+      typeof t?.hoursBeforeAppointment === "number" &&
+      typeof t?.refundPercent === "number" &&
+      t.refundPercent >= 0 &&
+      t.refundPercent <= 100,
+  );
+  return valid ? (tiers as RefundTier[]) : DEFAULT_REFUND_TIERS;
+}
+
+/** Percent of the booking fee refunded when this long remains. */
+export function refundPercentFor(
+  hoursUntilStart: number,
+  tiers: RefundTier[],
+): number {
+  const match = [...tiers]
+    .sort((a, b) => b.hoursBeforeAppointment - a.hoursBeforeAppointment)
+    .find((t) => hoursUntilStart >= t.hoursBeforeAppointment);
+  return match?.refundPercent ?? 0;
+}
+
+export interface PaidAmounts {
+  /** What the client paid on this charge, in cents */
+  totalCharged: number;
+  /** What was transferred to the creative from it */
+  creativeEarnings: number;
+  /** Already refunded to the client earlier */
+  alreadyRefunded: number;
+  /** Already taken back from (or owed by) the creative earlier */
+  alreadyReturned: number;
+}
+
+export interface RefundShare {
+  clientRefund: number;
+  /** What the creative must give back */
+  creativeReturn: number;
+}
+
+const NOTHING: RefundShare = { clientRefund: 0, creativeReturn: 0 };
+
+const clamp = (value: number, max: number) =>
+  Math.max(0, Math.min(value, max));
+
+function limit(share: RefundShare, paid: PaidAmounts): RefundShare {
+  const clientRefund = clamp(
+    share.clientRefund,
+    paid.totalCharged - paid.alreadyRefunded,
+  );
+  return {
+    clientRefund,
+    creativeReturn: Math.max(0, share.creativeReturn - paid.alreadyReturned),
+  };
+}
+
+/** The booking-fee charge. `platformFee` is the part that is never refunded. */
+export function upfrontRefund(
+  paid: PaidAmounts,
+  platformFee: number,
+  cancelledBy: CancelledBy,
+  tierPercent: number,
+): RefundShare {
+  const refundable = Math.max(0, paid.totalCharged - platformFee);
+
+  if (cancelledBy === "CREATIVE") {
+    return limit(
+      { clientRefund: refundable, creativeReturn: refundable },
+      paid,
+    );
+  }
+
+  const share = tierPercent / 100;
+  return limit(
+    {
+      clientRefund: Math.round(refundable * share),
+      creativeReturn: Math.round(paid.creativeEarnings * share),
+    },
+    paid,
+  );
+}
+
+/** The remaining-balance charge: the service never happened, so all of it. */
+export function balanceRefund(paid: PaidAmounts | null): RefundShare {
+  if (!paid) return NOTHING;
+  return limit(
+    {
+      clientRefund: paid.totalCharged,
+      creativeReturn: paid.creativeEarnings,
+    },
+    paid,
+  );
+}
+
+/**
+ * Admin refunds (disputes): the creative gives back the same proportion of
+ * their share as the client gets of the refundable amount.
+ */
+export function proportionalReturn(
+  refundAmount: number,
+  paid: Pick<PaidAmounts, "totalCharged" | "creativeEarnings">,
+  platformFee: number,
+): number {
+  const refundable = Math.max(0, paid.totalCharged - platformFee);
+  if (refundable === 0) return 0;
+  return clamp(
+    Math.round((refundAmount / refundable) * paid.creativeEarnings),
+    paid.creativeEarnings,
+  );
+}

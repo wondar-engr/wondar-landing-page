@@ -92,6 +92,51 @@ export async function reversePlatformProfits(
 }
 
 /**
+ * Give up part of Wondar's creative fee on a payment (a client's cancellation
+ * refunds that share). The given-up part is kept as a REVERSED row.
+ */
+export async function reduceCreativeFeeProfit(
+    ctx: MutationCtx,
+    transactionId: Id<"transactions">,
+    amount: number,
+    note: string,
+    refundId?: Id<"refunds">,
+) {
+    let left = amount;
+    const rows = await ctx.db
+        .query("platformProfits")
+        .withIndex("by_transactionId", q =>
+            q.eq("transactionId", transactionId),
+        )
+        .collect();
+
+    for (const row of rows) {
+        if (left <= 0) break;
+        if (row.source !== "CREATIVE_FEE" || row.status === "REVERSED") {
+            continue;
+        }
+        const reversal = {
+            status: "REVERSED" as const,
+            reversedAt: Date.now(),
+            note,
+            ...(refundId ? { refundId } : {}),
+        };
+        if (left >= row.amount) {
+            await ctx.db.patch(row._id, reversal);
+        } else {
+            await ctx.db.patch(row._id, { amount: row.amount - left });
+            const { _id, _creationTime, ...copy } = row;
+            await ctx.db.insert("platformProfits", {
+                ...copy,
+                amount: left,
+                ...reversal,
+            });
+        }
+        left -= row.amount;
+    }
+}
+
+/**
  * Store Stripe's processing fee on a transaction (called after the webhook
  * or the backfill reads it from the charge's balance transaction).
  */

@@ -14,6 +14,7 @@ import { bookingEndToUtcMs, bookingStartToUtcMs } from "@convex/utils/time";
 import { requireAuthUserId } from "@convex/utils/helpers/auth";
 import { checkAndFlagCancellations } from "@convex/utils/helpers/cancellations";
 import { throwAppError } from "@convex/utils/helpers/error";
+import { queueCancellationRefund } from "../../../utils/helpers/cancellationRefund";
 
 // ==========================================
 // GET CREATIVE BOOKINGS
@@ -593,12 +594,22 @@ export const cancelBooking = mutation({
         if (booking.status === "COMPLETED" || booking.status === "CANCELLED") {
             throwAppError("Cannot cancel this booking");
         }
+        // Cancelling refunds money, so not once the work has started or while
+        // a dispute is being reviewed
+        if (booking.status === "IN_PROGRESS" || booking.status === "DISPUTE") {
+            throwAppError(
+                "This booking can't be cancelled now. Please open a dispute or contact support.",
+            );
+        }
 
         await ctx.db.patch(bookingId, {
             status: "CANCELLED",
             cancel: { by: creativeId, reason, date: Date.now() },
             updatedAt: Date.now(),
         });
+
+        // Refund the client and take the creative's share back
+        await queueCancellationRefund(ctx, booking, "CREATIVE");
 
         await checkAndFlagCancellations(
             ctx,

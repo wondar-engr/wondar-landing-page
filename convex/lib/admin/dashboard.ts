@@ -1,5 +1,6 @@
 import { query } from "../../_generated/server";
 import { getAuthUserId } from "../../auth";
+import { netEarnings, tookMoney } from "../../utils/netEarnings";
 
 export const getKPIStats = query({
   handler: async (ctx) => {
@@ -136,8 +137,8 @@ export const getTopCreatives = query({
             .collect();
 
           const totalRevenue = transactions
-            .filter((t) => t.status === "SUCCEEDED")
-            .reduce((sum, t) => sum + t.creativeEarnings, 0);
+            .filter(tookMoney)
+            .reduce((sum, t) => sum + netEarnings(t), 0);
 
           // Get primary skill/category
           let categoryName = "General";

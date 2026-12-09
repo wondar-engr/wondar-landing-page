@@ -1,12 +1,15 @@
 import { v } from "convex/values";
 import { internalMutation } from "../../_generated/server";
 import { RefundInitiatedByUnion, RefundReasonUnion } from "../../unions";
-import { reversePlatformProfits } from "../../stripe/ledger";
+import {
+    reduceCreativeFeeProfit,
+    reversePlatformProfits,
+} from "../../stripe/ledger";
 
 /**
- * The one place a refund is written down. Creates the `refunds` row, brings
- * the transaction's status and refunded total up to date, and, for a full
- * refund, reverses Wondar's profit rows so they point at the refund.
+ * The one place a refund is written down. Creates the `refunds` row, updates
+ * the transaction, adjusts Wondar's profit rows and, when the creative's
+ * balance couldn't cover their share, records what they owe.
  *
  * Safe to call twice for the same Stripe refund.
  */
@@ -15,6 +18,8 @@ export const recordRefund = internalMutation({
         stripePaymentIntentId: v.string(),
         stripeRefundId: v.string(),
         amount: v.number(), // cents refunded to the client
+        creativeReturn: v.number(), // cents the creative must give back
+        reversed: v.number(), // cents of that actually taken from Stripe
         reason: RefundReasonUnion,
         reasonDetails: v.optional(v.string()),
         initiatedBy: RefundInitiatedByUnion,
@@ -37,23 +42,13 @@ export const recordRefund = internalMutation({
             .first();
         if (!tx) throw new Error("Transaction not found for this refund");
 
-        // Everything refunded on this payment so far, this refund included
-        const earlier = await ctx.db
-            .query("refunds")
-            .withIndex("by_transactionId", q => q.eq("transactionId", tx._id))
-            .collect();
-        const refundedTotal =
-            earlier
-                .filter(r => r.status === "SUCCEEDED")
-                .reduce((sum, r) => sum + r.amount, 0) + args.amount;
+        const refundedTotal = (tx.refundedAmount ?? 0) + args.amount;
         const isFull = refundedTotal >= tx.totalCharged;
-
-        // A full refund returns Wondar's fee too. A partial one leaves it
-        // recognised until the refund policy says how the fee is split.
-        const platformFeeRefunded = isFull ? tx.platformEarnings : 0;
-        const creativeDeduction = Math.max(
+        // What Wondar pays out of its own fee: the part of the refund the
+        // creative isn't returning
+        const platformFeeRefunded = Math.max(
             0,
-            Math.min(args.amount - platformFeeRefunded, tx.creativeEarnings),
+            args.amount - args.creativeReturn,
         );
 
         const now = Date.now();
@@ -65,7 +60,7 @@ export const recordRefund = internalMutation({
             currency: tx.currency,
             clientRefundAmount: args.amount,
             platformFeeRefunded,
-            creativeDeduction,
+            creativeDeduction: args.creativeReturn,
             reason: args.reason,
             reasonDetails: args.reasonDetails,
             status: "SUCCEEDED",
@@ -78,6 +73,8 @@ export const recordRefund = internalMutation({
         await ctx.db.patch(tx._id, {
             status: isFull ? "REFUNDED" : "PARTIALLY_REFUNDED",
             refundedAmount: refundedTotal,
+            creativeReturned:
+                (tx.creativeReturned ?? 0) + args.creativeReturn,
             refundReason: args.reasonDetails ?? args.reason,
             refundedAt: now,
         });
@@ -89,6 +86,29 @@ export const recordRefund = internalMutation({
                 `Refund ${args.stripeRefundId}`,
                 refundId,
             );
+        } else if (platformFeeRefunded > 0) {
+            await reduceCreativeFeeProfit(
+                ctx,
+                tx._id,
+                platformFeeRefunded,
+                `Refund ${args.stripeRefundId}`,
+                refundId,
+            );
+        }
+
+        const owed = args.creativeReturn - args.reversed;
+        if (owed > 0) {
+            await ctx.db.insert("creativeDebts", {
+                creativeId: tx.creativeId,
+                bookingId: tx.bookingId,
+                transactionId: tx._id,
+                currency: tx.currency,
+                amount: owed,
+                remaining: owed,
+                status: "OPEN",
+                collections: [],
+                updatedAt: now,
+            });
         }
 
         return refundId;

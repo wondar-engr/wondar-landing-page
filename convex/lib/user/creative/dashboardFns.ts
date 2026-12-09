@@ -1,6 +1,5 @@
 import { query } from "@convex/_generated/server";
 import { getAuthUserId } from "@convex/auth";
-import { CreativeEarningCalcType } from "@convex/utils/helpers/types";
 import {
     isBookingToday,
     utcMidnightToday,
@@ -12,6 +11,7 @@ import {
     getDayInZone,
 } from "@convex/utils/time";
 import { v } from "convex/values";
+import { netEarnings, tookMoney } from "../../../utils/netEarnings";
 
 // Helper to get relative time
 function getRelativeTime(timestamp: number): string {
@@ -148,9 +148,6 @@ export const getQuickStats = query({
         const userId = await getAuthUserId(ctx);
         if (!userId) return null;
 
-        // ── Time boundaries in creative's local timezone ──────────
-        const now = Date.now();
-
         const startOfToday = localStartOfDay(args.timezone);
         const startOfWeek = localStartOfWeek(args.timezone);
         const startOfMonth = localStartOfMonth(args.timezone);
@@ -159,7 +156,6 @@ export const getQuickStats = query({
             ctx.db
                 .query("transactions")
                 .withIndex("by_creativeId", q => q.eq("creativeId", userId))
-                .filter(q => q.eq(q.field("status"), "SUCCEEDED"))
                 .collect(),
             ctx.db
                 .query("bookings")
@@ -173,8 +169,12 @@ export const getQuickStats = query({
 
         const earnedAfter = (cutoff: number) =>
             transactions
-                .filter(t => (t.completedAt ?? t._creationTime) >= cutoff)
-                .reduce((sum, t) => sum + t.creativeEarnings, 0);
+                .filter(
+                    t =>
+                        tookMoney(t) &&
+                        (t.completedAt ?? t._creationTime) >= cutoff,
+                )
+                .reduce((sum, t) => sum + netEarnings(t), 0);
 
         const countAfter = (cutoff: number) =>
             allBookings.filter(
@@ -246,7 +246,6 @@ export const getUpcomingBookings = query({
                     .first();
 
                 const service = await ctx.db.get(booking.serviceId);
-                const bookingDate = new Date(booking.dateBooked);
                 // AFTER — timezone aware
                 const isToday = isBookingToday(
                     booking.dateBooked,
@@ -282,7 +281,6 @@ export const getEarningsSnapshot = query({
         const userId = await getAuthUserId(ctx);
         if (!userId) return null;
 
-        const now = Date.now();
         const startOfThisWeek = localStartOfWeek(args.timezone);
         const startOfLastWeek = startOfThisWeek - 7 * 24 * 60 * 60 * 1000;
 
@@ -290,7 +288,6 @@ export const getEarningsSnapshot = query({
         const transactions = await ctx.db
             .query("transactions")
             .withIndex("by_creativeId", q => q.eq("creativeId", userId))
-            .filter(q => q.eq(q.field("status"), "SUCCEEDED"))
             .collect();
 
         const weeklyMap: Record<number, number> = {
@@ -306,15 +303,15 @@ export const getEarningsSnapshot = query({
         let thisWeekTotal = 0;
         let lastWeekTotal = 0;
 
-        transactions.forEach(t => {
+        transactions.filter(tookMoney).forEach(t => {
             const ts = t.completedAt ?? t._creationTime;
 
             if (ts >= startOfThisWeek) {
                 const day = getDayInZone(ts, args.timezone);
-                weeklyMap[day] += t.creativeEarnings;
-                thisWeekTotal += t.creativeEarnings;
+                weeklyMap[day] += netEarnings(t);
+                thisWeekTotal += netEarnings(t);
             } else if (ts >= startOfLastWeek) {
-                lastWeekTotal += t.creativeEarnings;
+                lastWeekTotal += netEarnings(t);
             }
         });
 
