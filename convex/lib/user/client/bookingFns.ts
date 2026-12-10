@@ -12,6 +12,11 @@ import {
 import { internal } from "@convex/_generated/api";
 import { checkAndFlagCancellations } from "@convex/utils/helpers/cancellations";
 import { throwAppError } from "@convex/utils/helpers/error";
+import {
+    resolveBookingLocation,
+    visibleLocation,
+} from "../../../utils/helpers/bookingLocation";
+import { BookingLocationModeUnion, PlaceValidator } from "../../../unions";
 import { queueCancellationRefund } from "../../../utils/helpers/cancellationRefund";
 
 // ==========================================
@@ -46,6 +51,9 @@ export const createBooking = mutation({
         startTime: v.number(),
         note: v.optional(v.string()),
         clientTimezone: v.string(), // IANA timezone from device
+        // Where it happens. Only needed when the creative can travel.
+        locationMode: v.optional(BookingLocationModeUnion),
+        clientLocation: v.optional(PlaceValidator),
     },
     handler: async (ctx, args) => {
         const clientId = await getAuthUserId(ctx);
@@ -53,6 +61,20 @@ export const createBooking = mutation({
 
         const service = await ctx.db.get(args.serviceId);
         if (!service) throwAppError("Service not found");
+
+        const creative = await ctx.db
+            .query("creativeProfiles")
+            .withIndex("by_userId", q => q.eq("userId", args.creativeId))
+            .first();
+        if (!creative) throwAppError("Creative not found");
+
+        // Where it happens, checked against what the service offers
+        const location = resolveBookingLocation({
+            service,
+            creative,
+            mode: args.locationMode,
+            clientPlace: args.clientLocation,
+        });
 
         if (service.userId !== args.creativeId) {
             throwAppError("Service does not belong to this creative");
@@ -149,6 +171,7 @@ export const createBooking = mutation({
             paymentPhase: "NONE",
 
             note: args.note,
+            location,
             jobCompletionDocs: [],
             updatedAt: Date.now(),
 
@@ -268,6 +291,8 @@ export const getBookingById = query({
 
         return {
             ...booking,
+            // The exact address is only shown once the booking is accepted
+            location: visibleLocation(booking),
             service: service
                 ? {
                       name: service.name,
@@ -459,11 +484,7 @@ export const cancelBooking = mutation({
         });
 
         // Refund the client and take the creative's share back
-        const refunding = await queueCancellationRefund(
-            ctx,
-            booking,
-            "CLIENT",
-        );
+        const refunding = await queueCancellationRefund(ctx, booking, "CLIENT");
 
         await checkAndFlagCancellations(
             ctx,

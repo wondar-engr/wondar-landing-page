@@ -38,15 +38,16 @@ export const issueStripeRefund = internalAction({
       { bookingId: args.bookingId },
     );
 
-    if (!upfrontTx?.stripePaymentIntentId) {
-      throw new Error(
-        "No upfront payment found for this booking. Cannot issue refund.",
-      );
-    }
-
     let refundId: string | null = null;
 
     if (args.outcome === "CLIENT_FAVORED" || args.outcome === "SPLIT") {
+      // Only a refund needs a payment to refund
+      if (!upfrontTx?.stripePaymentIntentId) {
+        throw new Error(
+          "No upfront payment found for this booking. Cannot issue refund.",
+        );
+      }
+
       const refund = await stripe.refunds.create({
         payment_intent: upfrontTx.stripePaymentIntentId,
         amount: args.amount,

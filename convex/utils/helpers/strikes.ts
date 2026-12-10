@@ -2,8 +2,12 @@ import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import { sendNotification } from "../../lib/notifications";
-import { getActiveSuspension, suspendForStrikes } from "./suspensions";
-import { bookingStartToUtcMs } from "../time";
+import {
+    getActiveSuspension,
+    liftSuspension,
+    suspendForStrikes,
+} from "./suspensions";
+import { hoursUntilStart } from "../time";
 import {
     APPEAL_DAYS,
     STRIKE_LIMIT,
@@ -34,22 +38,6 @@ export async function getActiveStrikes(
 export const countStrikes = (
     strikes: Pick<Doc<"creativeStrikes">, "count">[],
 ) => strikes.reduce((sum, s) => sum + s.count, 0);
-
-/** Hours from now until a booking starts (negative once it has started). */
-export function hoursUntilStart(
-    booking: Pick<
-        Doc<"bookings">,
-        "dateBooked" | "startTime" | "clientTimezone"
-    >,
-    now = Date.now(),
-) {
-    const startMs = bookingStartToUtcMs(
-        booking.dateBooked,
-        booking.startTime,
-        booking.clientTimezone ?? "UTC",
-    );
-    return (startMs - now) / (60 * 60 * 1000);
-}
 
 /** Only a booking the creative had accepted earns a strike when they cancel it. */
 export const earnsStrike = (booking: Pick<Doc<"bookings">, "status">) =>
@@ -154,4 +142,23 @@ export async function recordNoShowStrike(
         hoursBeforeStart: 0,
         because: "Missing a confirmed booking gives strikes.",
     });
+}
+
+/**
+ * After strikes are removed: lifts a strike suspension the creative no longer
+ * deserves. Returns whether one was lifted.
+ */
+export async function liftStrikeSuspensionIfBelowLimit(
+    ctx: MutationCtx,
+    creativeId: string,
+    liftedBy?: string,
+) {
+    const remaining = countStrikes(await getActiveStrikes(ctx, creativeId));
+    if (remaining >= STRIKE_LIMIT) return false;
+
+    const suspension = await getActiveSuspension(ctx, creativeId);
+    if (suspension?.source !== "STRIKES") return false;
+
+    await liftSuspension(ctx, suspension, "REVOKED", liftedBy);
+    return true;
 }

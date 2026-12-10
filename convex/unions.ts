@@ -103,6 +103,23 @@ export const ServiceStatusUnion = v.union(
     v.literal("SUSPENDED"), // Suspended (violated terms)
 );
 
+/** Where a booking happens: at the creative's place, or the creative goes to the client. */
+export const BookingLocationModeUnion = v.union(
+    v.literal("AT_CREATIVE"),
+    v.literal("AT_CLIENT"),
+);
+
+/** A place on the map. `label` is a name for it, such as "Home" or a business name. */
+export const PlaceValidator = v.object({
+    address: v.string(),
+    city: v.string(),
+    state: v.string(),
+    zipCode: v.string(),
+    lat: v.number(),
+    lng: v.number(),
+    label: v.optional(v.string()),
+});
+
 export const ServiceTravelOptionUnion = v.union(
     v.literal("NO_TRAVEL"), // Client must come to creative
     v.literal("CREATIVE_TRAVELS"), // Creative goes to client

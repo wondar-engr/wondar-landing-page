@@ -1,8 +1,11 @@
 import { internal } from "../../_generated/api";
+import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import { hoursUntilStart } from "../time";
 import {
     DEFAULT_MAX_RESCHEDULES,
     MAX_RESCHEDULES_KEY,
+    RESCHEDULE_CUTOFF_HOURS,
 } from "../constants/reschedule";
 
 const WINDOW_MS = 90 * 24 * 60 * 60 * 1000; // 3 months
@@ -62,4 +65,40 @@ export async function getMaxReschedules(ctx: QueryCtx | MutationCtx) {
     return typeof value === "number" && value >= 0
         ? Math.floor(value)
         : DEFAULT_MAX_RESCHEDULES;
+}
+
+/** Why this booking can't be rescheduled right now, or null when it can. */
+export async function rescheduleBlockReason(
+    ctx: QueryCtx,
+    booking: Doc<"bookings">,
+): Promise<string | null> {
+    if (
+        [
+            "IN_PROGRESS",
+            "COMPLETED",
+            "CANCELLED",
+            "REFUNDED",
+            "DISPUTE",
+        ].includes(booking.status)
+    ) {
+        return "This booking can't be rescheduled any more.";
+    }
+
+    if (hoursUntilStart(booking) < RESCHEDULE_CUTOFF_HOURS) {
+        return "Rescheduling closes 24 hours before the appointment.";
+    }
+
+    const max = await getMaxReschedules(ctx);
+    const used = booking.rescheduleCount ?? 0;
+    if (used >= max) {
+        return max === 0
+            ? "Rescheduling is turned off right now."
+            : `This booking has already been rescheduled the most times allowed (${max}).`;
+    }
+
+    if (booking.rescheduleStatus === "REQUESTED") {
+        return "A reschedule request is already waiting for a reply.";
+    }
+
+    return null;
 }

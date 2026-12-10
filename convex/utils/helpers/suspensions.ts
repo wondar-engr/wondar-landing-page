@@ -1,5 +1,6 @@
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
+import { internal } from "../../_generated/api";
 import { sendNotification } from "../../lib/notifications";
 import { SUSPENSION_DAYS } from "../strikes";
 import { DEBT_LIMIT_DAYS } from "../constants/debts";
@@ -73,6 +74,7 @@ export async function liftSuspension(
     ctx: MutationCtx,
     suspension: Doc<"userSuspensions">,
     status: "EXPIRED" | "REVOKED",
+    liftedBy?: string,
 ) {
     await ctx.db.patch(suspension._id, { status });
 
@@ -96,6 +98,28 @@ export async function liftSuspension(
             });
         }
     }
+
+    // Tell the team every time one ends, with why
+    await ctx.scheduler.runAfter(
+        0,
+        internal.lib.appActions.notifications.sendTelegramNotification,
+        {
+            text: [
+                `🔓 SUSPENSION ENDED`,
+                ``,
+                `User ID: ${suspension.userId}`,
+                `📌 Type: ${suspension.source ?? "ADMIN"}`,
+                `📝 Was suspended for: ${suspension.reason}`,
+                status === "EXPIRED"
+                    ? `⏰ Ended because the time was up`
+                    : `👤 Lifted early by ${liftedBy ?? "an admin"}`,
+                stillSuspended
+                    ? `⚠️ Still suspended: another suspension is active`
+                    : `✅ Account is active again`,
+            ].join("\n"),
+            category: "ACCOUNTS",
+        },
+    );
 
     if (!stillSuspended) {
         await sendNotification(ctx, {

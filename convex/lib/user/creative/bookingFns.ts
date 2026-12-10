@@ -14,6 +14,7 @@ import { bookingEndToUtcMs, bookingStartToUtcMs } from "@convex/utils/time";
 import { requireAuthUserId } from "@convex/utils/helpers/auth";
 import { throwAppError } from "@convex/utils/helpers/error";
 import { queueCancellationRefund } from "../../../utils/helpers/cancellationRefund";
+import { visibleLocation } from "../../../utils/helpers/bookingLocation";
 import { recordCancellationStrike } from "../../../utils/helpers/strikes";
 
 // ==========================================
@@ -93,6 +94,8 @@ export const getBookingById = query({
 
         return {
             ...booking,
+            // The client's exact address is only shown once this is accepted
+            location: visibleLocation(booking),
             service: service
                 ? {
                       name: service.name,
@@ -613,7 +616,6 @@ export const cancelBooking = mutation({
 
         // Cancelling a booking they accepted costs the creative a strike
         await recordCancellationStrike(ctx, booking);
-
 
         // ── Fetch context ─────────────────────────────────────────
         const [creativeProfile, clientProfile, service] = await Promise.all([

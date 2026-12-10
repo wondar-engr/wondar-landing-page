@@ -17,6 +17,7 @@ import {
     ServicePaymentSystemUnion,
     ServiceStatusUnion,
     ServiceTravelOptionUnion,
+    BookingLocationModeUnion,
     StripeAccountStatusUnion,
     StripePaymentScheduleIntervalUnion,
     SuspensionStatusUnion,
@@ -371,6 +372,20 @@ const schema = defineSchema({
 
         paymentPhase: BookingPaymentPhaseUnion, // NONE -> ... -> FULLY_SETTLED
 
+        // Where the service takes place. Copied onto the booking when it is made.
+        // Missing on bookings made before this existed and on quote bookings.
+        location: v.optional(
+            v.object({
+                mode: BookingLocationModeUnion,
+                address: v.string(),
+                city: v.string(),
+                state: v.string(),
+                zipCode: v.string(),
+                lat: v.number(),
+                lng: v.number(),
+                label: v.optional(v.string()),
+            }),
+        ),
         note: v.optional(v.string()),
 
         // Cancellation details (Flat, not a separate table)

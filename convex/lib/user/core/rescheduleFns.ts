@@ -8,52 +8,10 @@ import { Doc } from "@convex/_generated/dataModel";
 import {
     checkFrequentRescheduling,
     getMaxReschedules,
+    rescheduleBlockReason,
 } from "../../../utils/helpers/reschedules";
+import { RESCHEDULE_REQUEST_TTL_MS } from "../../../utils/constants/reschedule";
 import { throwAppError } from "../../../utils/helpers/error";
-
-const REQUEST_TTL_MS = 24 * 60 * 60 * 1000;
-
-function isBefore24h(dateBooked: number, startTime: number) {
-    const serviceDate = new Date(dateBooked);
-    serviceDate.setHours(Math.floor(startTime / 60), startTime % 60, 0, 0);
-    return serviceDate.getTime() - Date.now() >= 24 * 60 * 60 * 1000;
-}
-
-/** Why this booking can't be rescheduled right now, or null when it can. */
-async function rescheduleBlockReason(
-    ctx: QueryCtx,
-    booking: Doc<"bookings">,
-): Promise<string | null> {
-    if (
-        [
-            "IN_PROGRESS",
-            "COMPLETED",
-            "CANCELLED",
-            "REFUNDED",
-            "DISPUTE",
-        ].includes(booking.status)
-    ) {
-        return "This booking can't be rescheduled any more.";
-    }
-
-    if (!isBefore24h(booking.dateBooked, booking.startTime)) {
-        return "Rescheduling closes 24 hours before the appointment.";
-    }
-
-    const max = await getMaxReschedules(ctx);
-    const used = booking.rescheduleCount ?? 0;
-    if (used >= max) {
-        return max === 0
-            ? "Rescheduling is turned off right now."
-            : `This booking has already been rescheduled the most times allowed (${max}).`;
-    }
-
-    if (booking.rescheduleStatus === "REQUESTED") {
-        return "A reschedule request is already waiting for a reply.";
-    }
-
-    return null;
-}
 
 /** Lets the app show the Reschedule button as on or off, with the reason. */
 export const getRescheduleEligibility = query({
@@ -147,7 +105,7 @@ export const requestReschedule = mutation({
                 booking.status === "PENDING"
                     ? ("APPROVED" as const)
                     : ("REQUESTED" as const),
-            expiresAt: Date.now() + REQUEST_TTL_MS,
+            expiresAt: Date.now() + RESCHEDULE_REQUEST_TTL_MS,
         };
 
         const ctx_ = await getRescheduleContext(ctx, booking);

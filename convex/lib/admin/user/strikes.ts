@@ -1,11 +1,11 @@
 import { v } from "convex/values";
 import { mutation, query } from "../../../_generated/server";
 import { requireAccessProfile } from "../../../utils/helpers/auth";
-import { countStrikes, getActiveStrikes } from "../../../utils/helpers/strikes";
 import {
-  getActiveSuspension,
-  liftSuspension,
-} from "../../../utils/helpers/suspensions";
+  countStrikes,
+  getActiveStrikes,
+  liftStrikeSuspensionIfBelowLimit,
+} from "../../../utils/helpers/strikes";
 import { STRIKE_LIMIT, STRIKE_WINDOW_MS } from "../../../utils/strikes";
 
 /** A creative's strikes, newest first, with whether each still counts. */
@@ -45,21 +45,6 @@ export const getUserStrikes = query({
   },
 });
 
-/** After strikes are removed, lifts a strike suspension that no longer applies. */
-async function liftIfBelowLimit(
-  ctx: Parameters<typeof getActiveSuspension>[0],
-  userId: string,
-) {
-  const remaining = countStrikes(await getActiveStrikes(ctx, userId));
-  if (remaining >= STRIKE_LIMIT) return false;
-
-  const suspension = await getActiveSuspension(ctx, userId);
-  if (suspension?.source !== "STRIKES") return false;
-
-  await liftSuspension(ctx, suspension, "REVOKED");
-  return true;
-}
-
 /** Removes one strike, for example after an appeal. */
 export const removeStrike = mutation({
   args: { strikeId: v.id("creativeStrikes"), note: v.string() },
@@ -73,7 +58,13 @@ export const removeStrike = mutation({
       removedNote: `${note} (by ${admin.email})`,
     });
 
-    return { liftedSuspension: await liftIfBelowLimit(ctx, strike.creativeId) };
+    return {
+      liftedSuspension: await liftStrikeSuspensionIfBelowLimit(
+        ctx,
+        strike.creativeId,
+        admin.email,
+      ),
+    };
   },
 });
 
@@ -90,6 +81,12 @@ export const clearStrikes = mutation({
       });
     }
 
-    return { liftedSuspension: await liftIfBelowLimit(ctx, userId) };
+    return {
+      liftedSuspension: await liftStrikeSuspensionIfBelowLimit(
+        ctx,
+        userId,
+        admin.email,
+      ),
+    };
   },
 });

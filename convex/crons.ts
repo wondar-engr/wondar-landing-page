@@ -47,6 +47,14 @@ crons.cron(
     internal.crons.suspensions.endExpiredSuspensions,
 );
 
+// Gas prices for the travel fee. The EIA publishes on Mondays, so Tuesday
+// morning (UTC) picks up the new week.
+crons.cron(
+    "refresh-fuel-prices",
+    "0 14 * * 2",
+    internal.lib.system.fuelPrices.refreshFuelPrices,
+);
+
 // Warns about, then disables accounts with refund debts left unpaid
 crons.cron(
     "enforce-old-debts",

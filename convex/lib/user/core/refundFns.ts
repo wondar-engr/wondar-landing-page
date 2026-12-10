@@ -6,11 +6,11 @@ import {
     paidCharges,
 } from "../../../utils/helpers/cancellationRefund";
 import { balanceRefund, upfrontRefund } from "../../../utils/refundPolicy";
+import { hoursUntilStart } from "../../../utils/time";
 import {
     countStrikes,
     earnsStrike,
     getActiveStrikes,
-    hoursUntilStart,
 } from "../../../utils/helpers/strikes";
 import {
     STRIKE_LIMIT,
@@ -63,9 +63,10 @@ export const getCancellationQuote = query({
         }
 
         // What cancelling would cost the creative in strikes
-        const strikes = isCreative && earnsStrike(booking)
-            ? strikesForCancellation(hoursUntilStart(booking))
-            : 0;
+        const strikes =
+            isCreative && earnsStrike(booking)
+                ? strikesForCancellation(hoursUntilStart(booking))
+                : 0;
         const activeStrikes = isCreative
             ? countStrikes(await getActiveStrikes(ctx, userId))
             : 0;

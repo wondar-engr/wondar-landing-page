@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internalQuery, QueryCtx } from "../../_generated/server";
 import { profileName } from "../../utils/helpers/adminAlerts";
+import { getProfileByUserId } from "../../utils/helpers/profile";
 
 /**
  * Looks up readable names for the ids that Telegram messages mention, so the
@@ -8,10 +9,7 @@ import { profileName } from "../../utils/helpers/adminAlerts";
  */
 
 async function nameOf(ctx: QueryCtx, userId: string): Promise<string> {
-    const profile = await ctx.db
-        .query("profiles")
-        .withIndex("by_userId", q => q.eq("userId", userId))
-        .first();
+    const profile = await getProfileByUserId(ctx, userId);
     return profile ? profileName(profile) : "unknown user";
 }
 

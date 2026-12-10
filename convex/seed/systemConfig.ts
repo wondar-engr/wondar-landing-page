@@ -101,6 +101,14 @@ const DEFAULT_CONFIG: Array<{
         isEditable: true,
     },
     {
+        key: "gas_price_default_cents",
+        value: 350,
+        description:
+            "Gas price in cents per gallon used for travel fees when the EIA price isn't available (for example, addresses outside the US)",
+        category: "BOOKINGS" as const,
+        isEditable: true,
+    },
+    {
         key: "max_reschedules_per_booking",
         value: 1,
         description:

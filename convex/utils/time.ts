@@ -318,3 +318,20 @@ export function getRelativeTime(timestamp: number, now = Date.now()): string {
     if (days < 7) return `${days}d ago`;
     return new Date(timestamp).toLocaleDateString();
 }
+
+/** Hours from now until a booking starts (negative once it has started). */
+export function hoursUntilStart(
+    booking: {
+        dateBooked: number;
+        startTime: number;
+        clientTimezone?: string;
+    },
+    now = Date.now(),
+) {
+    const startMs = bookingStartToUtcMs(
+        booking.dateBooked,
+        booking.startTime,
+        booking.clientTimezone ?? "UTC",
+    );
+    return (startMs - now) / (60 * 60 * 1000);
+}
