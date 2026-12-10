@@ -67,7 +67,11 @@ export function resolveBookingLocation({
         return { mode, ...w, label: creative.businessName };
     }
 
-    if (!clientPlace || !clientPlace.address.trim()) {
+    // A search result can be a street or just an area, so either is enough
+    if (
+        !clientPlace ||
+        (!clientPlace.address.trim() && !clientPlace.city.trim())
+    ) {
         throwAppError("Please add where the service should take place.");
     }
     if (

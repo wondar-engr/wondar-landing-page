@@ -227,6 +227,15 @@ import type * as utils_strikes from "../utils/strikes.js";
 import type * as utils_time from "../utils/time.js";
 import type * as utils_userSettings from "../utils/userSettings.js";
 import type * as utils_version from "../utils/version.js";
+import type * as validators_place from "../validators/place.js";
+import type * as validators_unions_bookings from "../validators/unions/bookings.js";
+import type * as validators_unions_content from "../validators/unions/content.js";
+import type * as validators_unions_disputes from "../validators/unions/disputes.js";
+import type * as validators_unions_payments from "../validators/unions/payments.js";
+import type * as validators_unions_quotes from "../validators/unions/quotes.js";
+import type * as validators_unions_services from "../validators/unions/services.js";
+import type * as validators_unions_system from "../validators/unions/system.js";
+import type * as validators_unions_users from "../validators/unions/users.js";
 
 import type {
   ApiFromModules,
@@ -454,6 +463,15 @@ declare const fullApi: ApiFromModules<{
   "utils/time": typeof utils_time;
   "utils/userSettings": typeof utils_userSettings;
   "utils/version": typeof utils_version;
+  "validators/place": typeof validators_place;
+  "validators/unions/bookings": typeof validators_unions_bookings;
+  "validators/unions/content": typeof validators_unions_content;
+  "validators/unions/disputes": typeof validators_unions_disputes;
+  "validators/unions/payments": typeof validators_unions_payments;
+  "validators/unions/quotes": typeof validators_unions_quotes;
+  "validators/unions/services": typeof validators_unions_services;
+  "validators/unions/system": typeof validators_unions_system;
+  "validators/unions/users": typeof validators_unions_users;
 }>;
 
 /**

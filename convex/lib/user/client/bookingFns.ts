@@ -16,7 +16,8 @@ import {
     resolveBookingLocation,
     visibleLocation,
 } from "../../../utils/helpers/bookingLocation";
-import { BookingLocationModeUnion, PlaceValidator } from "../../../unions";
+import { BookingLocationModeUnion } from "../../../validators/unions/bookings";
+import { PlaceValidator } from "../../../validators/place";
 import { queueCancellationRefund } from "../../../utils/helpers/cancellationRefund";
 
 // ==========================================
