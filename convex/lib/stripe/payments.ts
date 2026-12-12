@@ -35,10 +35,11 @@ export const createUpfrontPaymentIntent = action({
         const amount = booking.upfrontChargeAmount; // cents
         if (!amount || amount <= 0) throw new Error("Invalid upfront amount");
 
-        const creativeUpfrontPayout = Math.max(
-            booking.bookingFee - booking.platformCreativeFeeAmount,
-            0,
-        );
+        const creativeUpfrontPayout =
+            Math.max(
+                booking.bookingFee - booking.platformCreativeFeeAmount,
+                0,
+            ) + (booking.travelFee ?? 0);
 
         // ← Get or create Stripe customer for this client
         const stripeCustomerId = await getOrCreateStripeCustomer(

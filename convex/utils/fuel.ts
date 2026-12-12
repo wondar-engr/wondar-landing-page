@@ -5,6 +5,7 @@ import {
     MIN_PLAUSIBLE_GAS_CENTS,
     REGION_STATES,
     STATE_AREAS,
+    STATE_CODES_BY_NAME,
     type EiaArea,
 } from "./constants/fuel";
 
@@ -89,7 +90,8 @@ export function gasPriceFor(
     state: string | undefined,
     fallbackCents = DEFAULT_GAS_PRICE_CENTS,
 ): { cents: number; basis: EiaArea | "FALLBACK" } {
-    const code = state?.trim().toUpperCase() ?? "";
+    const given = state?.trim().toUpperCase() ?? "";
+    const code = STATE_CODES_BY_NAME[given] ?? given;
     const region = regionOf(code);
     if (!prices || !region) return { cents: fallbackCents, basis: "FALLBACK" };
 

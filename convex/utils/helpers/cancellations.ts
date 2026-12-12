@@ -24,7 +24,9 @@ export async function checkAndFlagCancellations(
     const limit =
         role === "CREATIVE" ? CREATIVE_CANCEL_LIMIT : CLIENT_CANCEL_LIMIT;
 
-    // Count recent cancellations from bookings
+    // Only the ones this person made. A refunded booking moves to REFUNDED, and
+    // bookings also end up CANCELLED when the other side cancels or a request
+    // expires, so the status alone says nothing about who did it.
     const recentCancellations = await ctx.db
         .query("bookings")
         .withIndex(role === "CREATIVE" ? "by_creative" : "by_client", q =>
@@ -32,8 +34,8 @@ export async function checkAndFlagCancellations(
         )
         .filter(q =>
             q.and(
-                q.eq(q.field("status"), "CANCELLED"),
-                q.gte(q.field("updatedAt"), windowStart),
+                q.eq(q.field("cancel.by"), userId),
+                q.gte(q.field("cancel.date"), windowStart),
             ),
         )
         .collect();

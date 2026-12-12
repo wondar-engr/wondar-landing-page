@@ -41,7 +41,9 @@ export const createUpfrontCheckoutSession = action({
 
         const upfrontAmount = money(booking.upfrontChargeAmount);
         const creativeUpfrontPayout = money(
-            booking.bookingFee - booking.platformCreativeFeeAmount,
+            booking.bookingFee -
+                booking.platformCreativeFeeAmount +
+                (booking.travelFee ?? 0),
         );
 
         const stripe = getStripe();
@@ -59,7 +61,9 @@ export const createUpfrontCheckoutSession = action({
                         unit_amount: upfrontAmount,
                         product_data: {
                             name: `Booking upfront payment (${booking.orderNo})`,
-                            description: "Booking fee + Platform fee",
+                            description: booking.travelFee
+                                ? "Booking fee + Travel fee + Platform fee"
+                                : "Booking fee + Platform fee",
                         },
                     },
                 },

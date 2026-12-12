@@ -101,6 +101,22 @@ const DEFAULT_CONFIG: Array<{
         isEditable: true,
     },
     {
+        key: "travel_wear_cents_per_mile",
+        value: 25,
+        description:
+            "Wear and tear added to the travel fee for every mile driven, in cents",
+        category: "BOOKINGS" as const,
+        isEditable: true,
+    },
+    {
+        key: "travel_miles_per_gallon",
+        value: 25,
+        description:
+            "Miles a car is assumed to drive on one gallon, used for travel fees",
+        category: "BOOKINGS" as const,
+        isEditable: true,
+    },
+    {
         key: "gas_price_default_cents",
         value: 350,
         description:

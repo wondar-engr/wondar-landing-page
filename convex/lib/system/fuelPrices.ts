@@ -6,14 +6,13 @@ import {
 } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import {
-    DEFAULT_GAS_PRICE_CENTS,
-    DEFAULT_GAS_PRICE_KEY,
     EIA_AREAS,
     EIA_PRODUCT,
     EIA_URL,
     FUEL_PRICES_KEY,
 } from "../../utils/constants/fuel";
-import { gasPriceFor, parseEiaPrices, type FuelPrices } from "../../utils/fuel";
+import { parseEiaPrices } from "../../utils/fuel";
+import { gasPriceForState } from "../../utils/helpers/travel";
 
 /**
  * Fetches the latest weekly gas prices from the EIA and stores them. Runs from
@@ -110,27 +109,5 @@ export const saveFuelPrices = internalMutation({
 /** Cents per gallon to use for a US state (the travel fee calculation reads this). */
 export const getGasPrice = internalQuery({
     args: { state: v.optional(v.string()) },
-    handler: async (ctx, { state }) => {
-        const [prices, fallback] = await Promise.all([
-            ctx.db
-                .query("systemConfig")
-                .withIndex("by_key", q => q.eq("key", FUEL_PRICES_KEY))
-                .first(),
-            ctx.db
-                .query("systemConfig")
-                .withIndex("by_key", q => q.eq("key", DEFAULT_GAS_PRICE_KEY))
-                .first(),
-        ]);
-
-        const fallbackCents =
-            typeof fallback?.value === "number" && fallback.value > 0
-                ? fallback.value
-                : DEFAULT_GAS_PRICE_CENTS;
-
-        return gasPriceFor(
-            (prices?.value as FuelPrices | undefined) ?? null,
-            state,
-            fallbackCents,
-        );
-    },
+    handler: (ctx, { state }) => gasPriceForState(ctx, state),
 });

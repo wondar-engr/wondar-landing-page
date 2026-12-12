@@ -2,6 +2,7 @@ import { CustomError } from "@convex/utils/errorUtils";
 import { mutation, query } from "../../../_generated/server";
 import { getAuthUserId } from "../../../auth";
 import { ServiceStatusUnion, ServiceTravelOptionUnion } from "../../../unions";
+import { scheduleKey } from "../../../utils/helpers/availability";
 import { v } from "convex/values";
 
 // ==================== MUTATIONS ====================
@@ -150,8 +151,17 @@ export const updateService = mutation({
             updateData.duration = updates.duration;
         if (updates.bufferTime !== undefined)
             updateData.bufferTime = updates.bufferTime;
-        if (updates.availability !== undefined)
+        if (updates.availability !== undefined) {
             updateData.availability = updates.availability;
+            // Once the creative sets their own days, a service made from a
+            // quote follows them like any other
+            if (
+                scheduleKey(updates.availability) !==
+                scheduleKey(service.availability)
+            ) {
+                updateData.availabilityEditedAt = Date.now();
+            }
+        }
         if (updates.banners !== undefined) updateData.banners = updates.banners;
         if (updates.status !== undefined) updateData.status = updates.status;
 

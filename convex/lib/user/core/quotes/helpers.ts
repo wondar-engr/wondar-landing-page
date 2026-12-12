@@ -62,14 +62,13 @@ export async function createServiceAndBookingFromQuote(
         bookingFee: Math.round(quote.budget * 0.3),
         banners: [],
         tags: ["custom-quote"],
-        availability: [
-            {
-                day: dayOfWeek,
-                start: startMinutes,
-                end: endMinutes,
-                selected: true,
-            },
-        ],
+        // All seven days, so the creative can switch others on later
+        availability: Array.from({ length: 7 }, (_, day) => ({
+            day,
+            start: startMinutes,
+            end: endMinutes,
+            selected: day === dayOfWeek,
+        })),
         duration,
         bufferTime: 0,
         status: "DRAFT",
