@@ -23,6 +23,7 @@ import type * as data_bigTenRoster from "../data/bigTenRoster.js";
 import type * as data_categoryTree from "../data/categoryTree.js";
 import type * as email from "../email.js";
 import type * as http from "../http.js";
+import type * as lib_admin_alerts_queries from "../lib/admin/alerts/queries.js";
 import type * as lib_admin_bigTen_mutations from "../lib/admin/bigTen/mutations.js";
 import type * as lib_admin_bigTen_queries from "../lib/admin/bigTen/queries.js";
 import type * as lib_admin_bookings_mutations from "../lib/admin/bookings/mutations.js";
@@ -39,6 +40,7 @@ import type * as lib_admin_payments_mutations from "../lib/admin/payments/mutati
 import type * as lib_admin_payments_queries from "../lib/admin/payments/queries.js";
 import type * as lib_admin_platformProfits_queries from "../lib/admin/platformProfits/queries.js";
 import type * as lib_admin_profile from "../lib/admin/profile.js";
+import type * as lib_admin_search_queries from "../lib/admin/search/queries.js";
 import type * as lib_admin_services from "../lib/admin/services.js";
 import type * as lib_admin_services_mutations from "../lib/admin/services/mutations.js";
 import type * as lib_admin_services_queries from "../lib/admin/services/queries.js";
@@ -277,6 +279,7 @@ declare const fullApi: ApiFromModules<{
   "data/categoryTree": typeof data_categoryTree;
   email: typeof email;
   http: typeof http;
+  "lib/admin/alerts/queries": typeof lib_admin_alerts_queries;
   "lib/admin/bigTen/mutations": typeof lib_admin_bigTen_mutations;
   "lib/admin/bigTen/queries": typeof lib_admin_bigTen_queries;
   "lib/admin/bookings/mutations": typeof lib_admin_bookings_mutations;
@@ -293,6 +296,7 @@ declare const fullApi: ApiFromModules<{
   "lib/admin/payments/queries": typeof lib_admin_payments_queries;
   "lib/admin/platformProfits/queries": typeof lib_admin_platformProfits_queries;
   "lib/admin/profile": typeof lib_admin_profile;
+  "lib/admin/search/queries": typeof lib_admin_search_queries;
   "lib/admin/services": typeof lib_admin_services;
   "lib/admin/services/mutations": typeof lib_admin_services_mutations;
   "lib/admin/services/queries": typeof lib_admin_services_queries;

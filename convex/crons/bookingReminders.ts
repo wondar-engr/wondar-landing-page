@@ -14,12 +14,14 @@ const PAYMENT_SLOW_EVERY_MS = 3 * 60 * 60 * 1000;
 const PAYMENT_FLAG_AFTER_MS = 24 * 60 * 60 * 1000;
 
 // Client ladder, measured against the booked start time (offset = now - start):
-// 1 = 24h before   2 = 1h before   3 = 15 min before
+// 1 = 3 days before (only while money is due)   2 = 24h before
+// 3 = 1h before   4 = 15 min before
 const CLIENT_STAGES = [
-    { stage: 1, at: -24 * 60 * MIN },
-    { stage: 2, at: -60 * MIN },
-    { stage: 3, at: -15 * MIN },
-    { stage: 4, at: 0 }, // start time: only sent while the balance is unpaid
+    { stage: 1, at: -72 * 60 * MIN },
+    { stage: 2, at: -24 * 60 * MIN },
+    { stage: 3, at: -60 * MIN },
+    { stage: 4, at: -15 * MIN },
+    { stage: 5, at: 0 }, // start time: only sent while the balance is unpaid
 ];
 const CLIENT_SEND_WINDOW_MS = 10 * MIN; // stages crossed longer ago than this are skipped silently
 
@@ -90,10 +92,12 @@ function clientReminderCopy(
     const mins = Math.max(Math.round(-offsetMs / MIN), 1);
     const when =
         stage === 1
-            ? "tomorrow"
+            ? "in 3 days"
             : stage === 2
-              ? "in about an hour"
-              : `in about ${mins} minute${mins === 1 ? "" : "s"}`;
+              ? "tomorrow"
+              : stage === 3
+                ? "in about an hour"
+                : `in about ${mins} minute${mins === 1 ? "" : "s"}`;
     const booking = `your booking with ${creativeName} for "${serviceName}"`;
 
     if (upfrontDue) {
@@ -106,11 +110,11 @@ function clientReminderCopy(
     if (balanceDue) {
         return {
             title:
-                stage === 4
+                stage === 5
                     ? "Pay now to keep your booking"
                     : "Pay your balance before your appointment",
             body:
-                stage === 4
+                stage === 5
                     ? `Your appointment with ${creativeName} for "${serviceName}" is starting and the remaining ${balanceDue} is unpaid. Pay now or the booking is flagged for review.`
                     : `${booking[0].toUpperCase()}${booking.slice(1)} is ${when}. Pay the remaining ${balanceDue} so ${creativeName} can start. Unpaid bookings are flagged for review shortly after the start time.`,
         };
@@ -118,13 +122,13 @@ function clientReminderCopy(
 
     return {
         title:
-            stage === 1
+            stage === 2
                 ? "Your booking is tomorrow"
-                : stage === 2
+                : stage === 3
                   ? "Your booking is coming up"
                   : "Starting soon",
         body:
-            stage === 1
+            stage === 2
                 ? `Reminder: ${booking} is tomorrow (${timeWindow}).`
                 : `${booking[0].toUpperCase()}${booking.slice(1)} starts ${when}. Get ready!`,
     };
@@ -329,8 +333,10 @@ export const sendClientReminders = internalMutation({
             const due = clientDueStage(offsetMs);
 
             if (due === null) continue;
-            // "Pay now" stage only matters while the balance is unpaid
-            if (due.stage === 4 && !balanceDue) continue;
+            // "Pay now" stage only matters while the balance is unpaid, and
+            // the 3-day one only while something is owed
+            if (due.stage === 5 && !balanceDue) continue;
+            if (due.stage === 1 && fullyPaid) continue;
             // Nothing due yet: if an earlier run sent some, the booking was
             // rescheduled later, so re-arm the ladder
             if (due.stage === 0) {

@@ -1,3 +1,4 @@
+import { formatCents } from "../utils/helpers/bookings";
 import { sendNotification } from "@convex/lib/notifications";
 import { internalMutation } from "../_generated/server";
 import { v } from "convex/values";
@@ -203,7 +204,7 @@ export const handlePaymentSucceeded = internalMutation({
             await sendNotification(ctx, {
                 userId: booking.clientId,
                 title: "Booking Fee Received",
-                body: "Your slot is locked in. Please pay the remaining balance before your appointment so the creative can start.",
+                body: `Your slot is locked in. Please pay the remaining ${formatCents(booking.remainingDueAmount)} before your appointment so the creative can start.`,
                 type: "BOOKING",
                 meta: {
                     screen: "booking_detail",
