@@ -78,6 +78,7 @@ import type * as lib_stripe_customerHelpers from "../lib/stripe/customerHelpers.
 import type * as lib_stripe_customerMutations from "../lib/stripe/customerMutations.js";
 import type * as lib_stripe_customerQueries from "../lib/stripe/customerQueries.js";
 import type * as lib_stripe_earnings from "../lib/stripe/earnings.js";
+import type * as lib_stripe_feeActions from "../lib/stripe/feeActions.js";
 import type * as lib_stripe_fees from "../lib/stripe/fees.js";
 import type * as lib_stripe_index from "../lib/stripe/index.js";
 import type * as lib_stripe_payments from "../lib/stripe/payments.js";
@@ -172,6 +173,7 @@ import type * as utils_constants_bigTen from "../utils/constants/bigTen.js";
 import type * as utils_constants_debts from "../utils/constants/debts.js";
 import type * as utils_constants_fuel from "../utils/constants/fuel.js";
 import type * as utils_constants_reschedule from "../utils/constants/reschedule.js";
+import type * as utils_constants_stripeFees from "../utils/constants/stripeFees.js";
 import type * as utils_constants_travel from "../utils/constants/travel.js";
 import type * as utils_devMode from "../utils/devMode.js";
 import type * as utils_emails_AssignedEmail from "../utils/emails/AssignedEmail.js";
@@ -225,6 +227,7 @@ import type * as utils_helpers_telegramText from "../utils/helpers/telegramText.
 import type * as utils_helpers_travel from "../utils/helpers/travel.js";
 import type * as utils_helpers_types from "../utils/helpers/types.js";
 import type * as utils_limits from "../utils/limits.js";
+import type * as utils_moneyTotals from "../utils/moneyTotals.js";
 import type * as utils_moneyTrail from "../utils/moneyTrail.js";
 import type * as utils_netEarnings from "../utils/netEarnings.js";
 import type * as utils_paymentConfig from "../utils/paymentConfig.js";
@@ -323,6 +326,7 @@ declare const fullApi: ApiFromModules<{
   "lib/stripe/customerMutations": typeof lib_stripe_customerMutations;
   "lib/stripe/customerQueries": typeof lib_stripe_customerQueries;
   "lib/stripe/earnings": typeof lib_stripe_earnings;
+  "lib/stripe/feeActions": typeof lib_stripe_feeActions;
   "lib/stripe/fees": typeof lib_stripe_fees;
   "lib/stripe/index": typeof lib_stripe_index;
   "lib/stripe/payments": typeof lib_stripe_payments;
@@ -417,6 +421,7 @@ declare const fullApi: ApiFromModules<{
   "utils/constants/debts": typeof utils_constants_debts;
   "utils/constants/fuel": typeof utils_constants_fuel;
   "utils/constants/reschedule": typeof utils_constants_reschedule;
+  "utils/constants/stripeFees": typeof utils_constants_stripeFees;
   "utils/constants/travel": typeof utils_constants_travel;
   "utils/devMode": typeof utils_devMode;
   "utils/emails/AssignedEmail": typeof utils_emails_AssignedEmail;
@@ -470,6 +475,7 @@ declare const fullApi: ApiFromModules<{
   "utils/helpers/travel": typeof utils_helpers_travel;
   "utils/helpers/types": typeof utils_helpers_types;
   "utils/limits": typeof utils_limits;
+  "utils/moneyTotals": typeof utils_moneyTotals;
   "utils/moneyTrail": typeof utils_moneyTrail;
   "utils/netEarnings": typeof utils_netEarnings;
   "utils/paymentConfig": typeof utils_paymentConfig;

@@ -2,7 +2,6 @@ import Stripe from "stripe";
 import { ActionCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import { syncAccountBalance } from "./accountHandlers";
-import { getChargeProcessingFee } from "../../lib/stripe/fees";
 
 export async function handlePaymentIntentSucceeded(
     ctx: ActionCtx,
@@ -28,24 +27,18 @@ export async function handlePaymentIntentSucceeded(
         },
     );
 
-    // Record what Stripe charged Wondar for this payment. The ledger can be
-    // backfilled, so a failure here must not fail the webhook.
+    // Record what Stripe charged Wondar for this payment. Scheduled, so it can
+    // try again and a failure never fails the webhook.
     if (result.ok && result.transactionId && stripeChargeId) {
-        try {
-            const stripeFee = await getChargeProcessingFee(stripeChargeId);
-            // 0 means Stripe has not reported a fee, so leave it for the backfill
-            if (stripeFee) {
-                await ctx.runMutation(internal.stripe.ledger.recordStripeFee, {
-                    transactionId: result.transactionId,
-                    stripeFee,
-                });
-            }
-        } catch (error) {
-            console.error(
-                `[Stripe] Could not record fee for ${stripeChargeId}:`,
-                error,
-            );
-        }
+        await ctx.scheduler.runAfter(
+            0,
+            internal.lib.stripe.feeActions.recordChargeFee,
+            {
+                transactionId: result.transactionId,
+                stripeChargeId,
+                attempt: 0,
+            },
+        );
     }
 
     // ← Sync balance after payment so earnings screen updates
