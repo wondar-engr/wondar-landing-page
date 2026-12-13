@@ -29,6 +29,8 @@ import type * as lib_admin_bookings_mutations from "../lib/admin/bookings/mutati
 import type * as lib_admin_bookings_noShow from "../lib/admin/bookings/noShow.js";
 import type * as lib_admin_bookings_queries from "../lib/admin/bookings/queries.js";
 import type * as lib_admin_dashboard from "../lib/admin/dashboard.js";
+import type * as lib_admin_debts_queries from "../lib/admin/debts/queries.js";
+import type * as lib_admin_disputes_queries from "../lib/admin/disputes/queries.js";
 import type * as lib_admin_feedback_mutations from "../lib/admin/feedback/mutations.js";
 import type * as lib_admin_feedback_queries from "../lib/admin/feedback/queries.js";
 import type * as lib_admin_messages_mutations from "../lib/admin/messages/mutations.js";
@@ -235,6 +237,7 @@ import type * as utils_payoutFee from "../utils/payoutFee.js";
 import type * as utils_pendingRequest from "../utils/pendingRequest.js";
 import type * as utils_refundPolicy from "../utils/refundPolicy.js";
 import type * as utils_strikes from "../utils/strikes.js";
+import type * as utils_stripeFee from "../utils/stripeFee.js";
 import type * as utils_time from "../utils/time.js";
 import type * as utils_travelFee from "../utils/travelFee.js";
 import type * as utils_userSettings from "../utils/userSettings.js";
@@ -277,6 +280,8 @@ declare const fullApi: ApiFromModules<{
   "lib/admin/bookings/noShow": typeof lib_admin_bookings_noShow;
   "lib/admin/bookings/queries": typeof lib_admin_bookings_queries;
   "lib/admin/dashboard": typeof lib_admin_dashboard;
+  "lib/admin/debts/queries": typeof lib_admin_debts_queries;
+  "lib/admin/disputes/queries": typeof lib_admin_disputes_queries;
   "lib/admin/feedback/mutations": typeof lib_admin_feedback_mutations;
   "lib/admin/feedback/queries": typeof lib_admin_feedback_queries;
   "lib/admin/messages/mutations": typeof lib_admin_messages_mutations;
@@ -483,6 +488,7 @@ declare const fullApi: ApiFromModules<{
   "utils/pendingRequest": typeof utils_pendingRequest;
   "utils/refundPolicy": typeof utils_refundPolicy;
   "utils/strikes": typeof utils_strikes;
+  "utils/stripeFee": typeof utils_stripeFee;
   "utils/time": typeof utils_time;
   "utils/travelFee": typeof utils_travelFee;
   "utils/userSettings": typeof utils_userSettings;

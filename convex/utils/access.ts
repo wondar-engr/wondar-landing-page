@@ -55,6 +55,8 @@ const ROUTE_AREAS: [string, AccessArea][] = [
     ["/dashboard/users", "users"],
     ["/dashboard/services", "services"],
     ["/dashboard/bookings", "bookings"],
+    ["/dashboard/disputes", "bookings"],
+    ["/dashboard/debts", "payments"],
     ["/dashboard/feedback", "feedback"],
     ["/dashboard/big-ten", "bigTen"],
     ["/dashboard/messages", "messages"],

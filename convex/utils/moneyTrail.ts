@@ -1,3 +1,5 @@
+import { estimateCardFee } from "./stripeFee";
+
 /**
  * Where every cent of a booking payment went. For a card payment:
  *
@@ -26,8 +28,9 @@ export interface TrailAmounts {
     takenBack: number;
     stillOwed: number;
     refunded: number;
-    /** Null until Stripe reports it */
-    stripeFee: number | null;
+    stripeFee: number;
+    /** Stripe hasn't reported the fee, so this is its standard price */
+    stripeFeeEstimated: boolean;
     creativeKeeps: number;
     wondarNet: number;
 }
@@ -61,6 +64,7 @@ export function paymentTrail(
             stillOwed: 0,
             refunded: 0,
             stripeFee: 0,
+            stripeFeeEstimated: false,
             creativeKeeps: payment.totalCharged,
             wondarNet: 0,
         };
@@ -72,7 +76,8 @@ export function paymentTrail(
         (payment.creativeReturned ?? 0) - stillOwed,
     );
     const fee = Math.min(clientFee, payment.platformEarnings);
-    const stripeFee = payment.stripeFee ?? null;
+    const stripeFeeEstimated = !payment.stripeFee;
+    const stripeFee = payment.stripeFee || estimateCardFee(payment.totalCharged);
 
     return {
         clientPaid: payment.totalCharged,
@@ -85,11 +90,12 @@ export function paymentTrail(
         stillOwed,
         refunded,
         stripeFee,
+        stripeFeeEstimated,
         creativeKeeps: payment.creativeEarnings - takenBack - heldForDebt,
         wondarNet:
             payment.totalCharged -
             refunded -
-            (stripeFee ?? 0) -
+            stripeFee -
             payment.creativeEarnings +
             takenBack,
     };

@@ -869,6 +869,8 @@ export const handleTransferReversed = internalMutation({
     args: {
         stripeTransferId: v.string(),
         amountReversed: v.number(),
+        // Money taken back to cover an earlier debt
+        forDebt: v.optional(v.boolean()),
     },
     handler: async (ctx, args) => {
         const transaction = await ctx.db
@@ -885,11 +887,14 @@ export const handleTransferReversed = internalMutation({
             return { ok: false };
         }
 
-        // A refund already accounts for a reversal. Keep its status.
-        const refunded =
+        // A refund already accounts for a reversal, and collecting a debt or
+        // taking back part of a transfer leaves the payment itself standing.
+        const keepStatus =
             transaction.status === "REFUNDED" ||
-            transaction.status === "PARTIALLY_REFUNDED";
-        if (!refunded) {
+            transaction.status === "PARTIALLY_REFUNDED" ||
+            args.forDebt ||
+            args.amountReversed < transaction.creativeEarnings;
+        if (!keepStatus) {
             await ctx.db.patch(transaction._id, {
                 status: "TRANSFER_REVERSED",
             });

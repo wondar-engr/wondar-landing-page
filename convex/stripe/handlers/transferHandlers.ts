@@ -50,6 +50,8 @@ export async function handleTransferReversed(
     await ctx.runMutation(internal.stripe.webhooks.handleTransferReversed, {
         stripeTransferId: transfer.id,
         amountReversed: transfer.amount_reversed,
+        // Newest reversal first; ours carry the debt they were for
+        forDebt: !!transfer.reversals?.data[0]?.metadata?.debtId,
     });
 
     // Also sync balance on failure — balance may have changed

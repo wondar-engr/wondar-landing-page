@@ -216,9 +216,11 @@ export const getCreativeTransactionsPaginated = query({
             .order("desc")
             .paginate(paginationOpts);
 
-        const filtered = status
-            ? result.page.filter(tx => tx.status === status)
-            : result.page;
+        // PENDING rows are payment sheets that were opened and left: no money
+        // moved, and each new try makes another one
+        const filtered = result.page.filter(
+            tx => tx.status !== "PENDING" && (!status || tx.status === status),
+        );
 
         // ── Batch lookups — collect unique IDs first ──────────────
         const serviceIds = [...new Set(filtered.map(tx => tx.serviceId))];
@@ -278,9 +280,11 @@ export const getClientTransactionsPaginated = query({
             .order("desc")
             .paginate(paginationOpts);
 
-        const filtered = status
-            ? result.page.filter(tx => tx.status === status)
-            : result.page;
+        // PENDING rows are payment sheets that were opened and left: no money
+        // moved, and each new try makes another one
+        const filtered = result.page.filter(
+            tx => tx.status !== "PENDING" && (!status || tx.status === status),
+        );
 
         const enriched = await Promise.all(
             filtered.map(async tx => {

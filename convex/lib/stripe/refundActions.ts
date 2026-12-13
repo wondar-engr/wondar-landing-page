@@ -57,15 +57,26 @@ export const processCancellationRefund = internalAction({
             if (share.clientRefund <= 0) continue;
 
             try {
-                const refund = await stripe.refunds.create(
-                    {
-                        payment_intent: charge.stripePaymentIntentId,
-                        amount: share.clientRefund,
-                        reason: "requested_by_customer",
-                        metadata: { bookingId, type: "CANCELLATION" },
-                    },
-                    { idempotencyKey: `cancel-refund-${charge._id}` },
-                );
+                const made = await stripe.refunds.list({
+                    payment_intent: charge.stripePaymentIntentId,
+                    limit: 20,
+                });
+                const refund =
+                    made.data.find(
+                        r =>
+                            r.metadata?.type === "CANCELLATION" &&
+                            r.status !== "failed" &&
+                            r.status !== "canceled",
+                    ) ??
+                    (await stripe.refunds.create(
+                        {
+                            payment_intent: charge.stripePaymentIntentId,
+                            amount: share.clientRefund,
+                            reason: "requested_by_customer",
+                            metadata: { bookingId, type: "CANCELLATION" },
+                        },
+                        { idempotencyKey: `cancel-refund-${charge._id}` },
+                    ));
 
                 const reversed = await takeBackFromCreative(stripe, {
                     paymentIntentId: charge.stripePaymentIntentId,
@@ -170,6 +181,94 @@ export const collectDebtsFromPayment = internalAction({
                 available -= amount;
             } catch (e: unknown) {
                 console.error("[Refund] Could not collect debt:", e);
+                await ctx.runMutation(
+                    internal.lib.internalMuts.cancellationRefunds
+                        .recordDebtAttempt,
+                    { debtId: debt._id, error: errorText(e) },
+                );
+            }
+        }
+    },
+});
+
+/**
+ * Takes what a creative owes out of their recent payments, without waiting for
+ * a new one. Started by an admin. Whatever Stripe says is kept on the debt.
+ */
+export const collectDebtNow = internalAction({
+    args: { creativeId: v.string() },
+    handler: async (ctx, { creativeId }) => {
+        const [debts, transactions] = await Promise.all([
+            ctx.runQuery(
+                internal.lib.internalMuts.cancellationRefunds.getOpenDebts,
+                { creativeId },
+            ),
+            ctx.runQuery(
+                internal.lib.internalMuts.cancellationRefunds
+                    .getRecentTransfers,
+                { creativeId },
+            ),
+        ]);
+        const stripe = getStripe();
+        // One press per minute counts, however often it is clicked
+        const minute = Math.floor(Date.now() / 60_000);
+
+        for (const debt of debts) {
+            let remaining = debt.remaining;
+            let problem =
+                "No recent payment has money left that can be taken back.";
+
+            for (const t of transactions) {
+                if (remaining <= 0) break;
+                // The debt's own payment has already been reversed all it can
+                if (t._id === debt.transactionId) continue;
+
+                try {
+                    const intent = await stripe.paymentIntents.retrieve(
+                        t.stripePaymentIntentId,
+                        { expand: ["latest_charge.transfer"] },
+                    );
+                    const charge = intent.latest_charge as Stripe.Charge | null;
+                    const transfer = charge?.transfer as Stripe.Transfer | null;
+                    if (!transfer) continue;
+
+                    const amount = Math.min(
+                        remaining,
+                        transfer.amount - transfer.amount_reversed,
+                    );
+                    if (amount <= 0) continue;
+
+                    const reversal = await stripe.transfers.createReversal(
+                        transfer.id,
+                        { amount, metadata: { debtId: debt._id } },
+                        {
+                            idempotencyKey: `debt-${debt._id}-${t._id}-${remaining}-${minute}`,
+                        },
+                    );
+                    await ctx.runMutation(
+                        internal.lib.internalMuts.cancellationRefunds
+                            .applyDebtCollection,
+                        {
+                            debtId: debt._id,
+                            amount,
+                            stripeReversalId: reversal.id,
+                            fromPaymentIntentId: t.stripePaymentIntentId,
+                        },
+                    );
+                    remaining -= amount;
+                } catch (e: unknown) {
+                    console.error("[Refund] Could not collect debt:", e);
+                    problem = errorText(e);
+                    break;
+                }
+            }
+
+            if (remaining > 0) {
+                await ctx.runMutation(
+                    internal.lib.internalMuts.cancellationRefunds
+                        .recordDebtAttempt,
+                    { debtId: debt._id, error: problem },
+                );
             }
         }
     },

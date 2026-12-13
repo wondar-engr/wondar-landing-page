@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { query } from "@convex/_generated/server";
 import { ProfitSourceUnion, ProfitStatusUnion } from "@convex/unions";
 import { requireAccessProfile } from "@convex/utils/helpers/auth";
+import { estimateCardFee } from "@convex/utils/stripeFee";
 
 // What Wondar itself earns: the client and creative fee rows written when a
 // payment succeeds (see stripe/ledger.ts). Super admins only.
@@ -16,10 +17,14 @@ export const summary = query({
     const sum = (rows: typeof profits) =>
       rows.reduce((total, p) => total + p.amount, 0);
 
-    // Stripe's processing fee, where we've been able to record it
+    // Stripe's processing fee on every card payment. Refunds don't give it
+    // back, so refunded payments count too.
     const transactions = await ctx.db.query("transactions").collect();
-    const withFee = transactions.filter(
-      (t) => t.status === "SUCCEEDED" && (t.stripeFee ?? 0) > 0,
+    const charged = transactions.filter(
+      (t) =>
+        t.source !== "OFFLINE" &&
+        t.status !== "PENDING" &&
+        t.status !== "FAILED",
     );
 
     // Last six months, oldest first
@@ -51,8 +56,12 @@ export const summary = query({
       creativeFees: sum(recognized.filter((p) => p.source === "CREATIVE_FEE")),
       reversed: sum(profits.filter((p) => p.status === "REVERSED")),
       pending: sum(profits.filter((p) => p.status === "PENDING")),
-      stripeFees: withFee.reduce((total, t) => total + (t.stripeFee ?? 0), 0),
-      stripeFeeCoverage: withFee.length,
+      stripeFees: charged.reduce(
+        (total, t) => total + (t.stripeFee || estimateCardFee(t.totalCharged)),
+        0,
+      ),
+      cardPayments: charged.length,
+      estimatedFees: charged.filter((t) => !t.stripeFee).length,
       paymentCount: new Set(recognized.map((p) => p.transactionId)).size,
       months: months.map(({ label, amount }) => ({ label, amount })),
     };

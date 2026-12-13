@@ -1,3 +1,4 @@
+import { internal } from "../../_generated/api";
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "../../_generated/server";
 import { paidCharges } from "../../utils/helpers/cancellationRefund";
@@ -48,8 +49,13 @@ export const finishCancellationRefund = internalMutation({
             cancellationRefund: {
                 ...booking.cancellationRefund,
                 status: args.error ? "FAILED" : "DONE",
-                clientRefund: args.clientRefund,
-                creativeReturn: args.creativeReturn,
+                // A retry only reports what it did itself
+                clientRefund:
+                    (booking.cancellationRefund.clientRefund ?? 0) +
+                    args.clientRefund,
+                creativeReturn:
+                    (booking.cancellationRefund.creativeReturn ?? 0) +
+                    args.creativeReturn,
                 error: args.error,
                 updatedAt: Date.now(),
             },
@@ -114,6 +120,8 @@ export const applyDebtCollection = internalMutation({
         await ctx.db.patch(debtId, {
             remaining,
             status: remaining === 0 ? "SETTLED" : debt.status,
+            lastAttemptAt: Date.now(),
+            lastAttemptError: undefined,
             collections: [
                 ...debt.collections,
                 {
@@ -128,5 +136,61 @@ export const applyDebtCollection = internalMutation({
         if (remaining === 0) {
             await liftDebtSuspensionIfClear(ctx, debt.creativeId);
         }
+    },
+});
+
+export const recordDebtAttempt = internalMutation({
+    args: { debtId: v.id("creativeDebts"), error: v.string() },
+    handler: async (ctx, { debtId, error }) => {
+        const debt = await ctx.db.get(debtId);
+        if (!debt) return;
+        await ctx.db.patch(debtId, {
+            lastAttemptAt: Date.now(),
+            lastAttemptError: error,
+        });
+    },
+});
+
+/** A creative's latest card payments, to take a debt back from. */
+export const getRecentTransfers = internalQuery({
+    args: { creativeId: v.string() },
+    handler: async (ctx, { creativeId }) => {
+        const transactions = await ctx.db
+            .query("transactions")
+            .withIndex("by_creativeId", q => q.eq("creativeId", creativeId))
+            .order("desc")
+            .collect();
+        return transactions
+            .filter(
+                t =>
+                    t.source !== "OFFLINE" &&
+                    (t.status === "SUCCEEDED" ||
+                        t.status === "PARTIALLY_REFUNDED"),
+            )
+            .slice(0, 10);
+    },
+});
+
+/** A refund that has already returned money keeps those totals on a retry. */
+export const requeueCancellationRefund = internalMutation({
+    args: { bookingId: v.id("bookings") },
+    handler: async (ctx, { bookingId }) => {
+        const booking = await ctx.db.get(bookingId);
+        const state = booking?.cancellationRefund;
+        if (!state || state.status === "DONE") return;
+
+        await ctx.db.patch(bookingId, {
+            cancellationRefund: {
+                ...state,
+                status: "PENDING",
+                error: undefined,
+                updatedAt: Date.now(),
+            },
+        });
+        await ctx.scheduler.runAfter(
+            0,
+            internal.lib.stripe.refundActions.processCancellationRefund,
+            { bookingId },
+        );
     },
 });

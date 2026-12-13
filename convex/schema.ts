@@ -706,6 +706,9 @@ const schema = defineSchema({
             }),
         ),
         writeOffNote: v.optional(v.string()),
+        // The last try at taking it, and why it failed
+        lastAttemptAt: v.optional(v.number()),
+        lastAttemptError: v.optional(v.string()),
         // When the creative was warned that unpaid debt disables the account
         warnedAt: v.optional(v.number()),
         updatedAt: v.number(),

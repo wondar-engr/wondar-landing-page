@@ -9,9 +9,8 @@ export function moneyTotals(payments: (TrailAmounts & { offline: boolean })[]) {
         paid: sum(p => p.clientPaid),
         creativeKeeps: sum(p => p.creativeKeeps),
         wondarNet: sum(p => p.wondarNet),
-        stripeFee: sum(p => p.stripeFee ?? 0),
-        /** Some card payment has no fee from Stripe yet */
-        stripeFeeMissing: payments.some(p => p.stripeFee === null),
+        stripeFee: sum(p => p.stripeFee),
+        stripeFeeEstimated: payments.some(p => p.stripeFeeEstimated),
         refunded: sum(p => p.refunded),
         heldForDebt: sum(p => p.heldForDebt),
         stillOwed: sum(p => p.stillOwed),
