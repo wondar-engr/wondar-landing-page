@@ -1,3 +1,4 @@
+import { DAY_MS } from "../../../../utils/constants/time";
 import { MutationCtx } from "../../../../_generated/server";
 import { Id } from "../../../../_generated/dataModel";
 import { Doc } from "../../../../_generated/dataModel";
@@ -48,7 +49,7 @@ export async function createServiceAndBookingFromQuote(
         );
         const clientLocalMs =
             startUtc + getTimezoneOffsetMs(startUtc, clientTimezone);
-        dateBooked = Math.floor(clientLocalMs / 86_400_000) * 86_400_000;
+        dateBooked = Math.floor(clientLocalMs / DAY_MS) * DAY_MS;
         startMinutes = Math.round((clientLocalMs - dateBooked) / 60_000);
     }
     const endMinutes = startMinutes + duration;

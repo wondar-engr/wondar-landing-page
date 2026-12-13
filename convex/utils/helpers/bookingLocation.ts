@@ -1,20 +1,8 @@
+import type { LocationMode, Place } from "../types/location";
 import type { Doc } from "../../_generated/dataModel";
 import { MAX_TRAVEL_MILES } from "../constants/travel";
 import { calculateDistance } from "../helpers";
 import { throwAppError } from "./error";
-
-type LocationMode = "AT_CREATIVE" | "AT_CLIENT";
-
-/** A place on the map, as the address search returns it. */
-export interface Place {
-    address: string;
-    city: string;
-    state: string;
-    zipCode: string;
-    lat: number;
-    lng: number;
-    label?: string;
-}
 
 /**
  * Works out where a booking takes place, and checks it makes sense for the

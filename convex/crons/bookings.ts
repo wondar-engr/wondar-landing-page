@@ -1,3 +1,4 @@
+import { DAY_MS } from "../utils/constants/time";
 import { internalMutation } from "../../convex/_generated/server";
 import { sendNotification } from "../lib/notifications";
 
@@ -110,7 +111,7 @@ export const checkAndUpdateBookingStatus = internalMutation({
             .withIndex("by_status", q => q.eq("status", "PENDING"))
             .collect();
 
-        const PENDING_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
+        const PENDING_EXPIRY_MS = DAY_MS; // 24 hours
 
         for (const booking of pendingBookings) {
             const bookingAge = now - booking._creationTime;

@@ -1,8 +1,9 @@
+import { MINUTE_MS } from "../../../utils/constants/time";
 import { mutation } from "../../../_generated/server";
 import { getAuthUserId } from "../../../auth";
 
 // Don't write more often than this, however often the app calls
-const MIN_GAP_MS = 2 * 60 * 1000;
+const MIN_GAP_MS = 2 * MINUTE_MS;
 
 // Called by the app when it opens or comes back to the foreground. Feeds
 // "last seen" in the admin and the Big Ten reports.

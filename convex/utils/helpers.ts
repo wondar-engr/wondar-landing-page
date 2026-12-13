@@ -32,5 +32,3 @@ export function getBoundingBox(lat: number, lng: number, radiusMiles: number) {
     };
 }
 
-// In your query
-export const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;

@@ -1,11 +1,10 @@
+import { DAY_MS } from "../../../utils/constants/time";
 import { v } from "convex/values";
 import { internal } from "../../../_generated/api";
 import { mutation, query, type QueryCtx } from "../../../_generated/server";
 import { requireAccessProfile } from "../../../utils/helpers/auth";
 import { profileName } from "../../../utils/helpers/adminAlerts";
 import { DEBT_LIMIT_DAYS } from "../../../utils/constants/debts";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 async function personOf(ctx: QueryCtx, userId: string) {
     const profile = await ctx.db

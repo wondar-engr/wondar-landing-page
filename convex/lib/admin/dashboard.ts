@@ -1,3 +1,4 @@
+import { DAY_MS } from "../../utils/constants/time";
 import { query } from "../../_generated/server";
 import { getAuthUserId } from "../../auth";
 import { netEarnings, tookMoney } from "../../utils/netEarnings";
@@ -34,7 +35,7 @@ export const getKPIStats = query({
     ).length;
 
     // Get 30-day booking volume
-    const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const thirtyDaysAgo = Date.now() - 30 * DAY_MS;
     const bookings = await ctx.db.query("bookings").collect();
     const thirtyDayBookings = bookings.filter(
       (b) => b._creationTime >= thirtyDaysAgo,

@@ -1,12 +1,10 @@
+import type { DbCtx } from "../types/common";
 import type { Doc } from "../../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { resolveBookingLocation } from "./bookingLocation";
 import { throwAppError } from "./error";
 import { getTravelCost } from "./travel";
 
-type Ctx = QueryCtx | MutationCtx;
-
-async function creativeProfileOf(ctx: Ctx, creativeId: string) {
+async function creativeProfileOf(ctx: DbCtx, creativeId: string) {
     return ctx.db
         .query("creativeProfiles")
         .withIndex("by_userId", q => q.eq("userId", creativeId))
@@ -14,7 +12,7 @@ async function creativeProfileOf(ctx: Ctx, creativeId: string) {
 }
 
 /** Whether a creative goes to clients at all: by their profile or a service. */
-export async function creativeTravels(ctx: Ctx, creativeId: string) {
+export async function creativeTravels(ctx: DbCtx, creativeId: string) {
     const profile = await creativeProfileOf(ctx, creativeId);
     if (profile?.willingToTravel) return true;
 
@@ -33,7 +31,7 @@ export async function creativeTravels(ctx: Ctx, creativeId: string) {
  * Checks where a quote would happen and prices the drive. Throws a message the
  * client can read when the address can't be served.
  */
-export async function priceQuoteTravel(ctx: Ctx, quote: Doc<"quotes">) {
+export async function priceQuoteTravel(ctx: DbCtx, quote: Doc<"quotes">) {
     const none = {
         travelFee: undefined,
         travelCardFee: undefined,

@@ -1,11 +1,10 @@
+import { DISPUTE_WINDOW_MS } from "../../../utils/constants/bookingTimings";
 import { mutation } from "../../../_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId } from "../../../auth";
 import { sendNotification } from "../../notifications";
 import { internal } from "@convex/_generated/api";
 import { formatDate, formatTime } from "@convex/utils/helpers/bookings";
-
-const DISPUTE_WINDOW_MS = 48 * 60 * 60 * 1000;
 
 export const openDispute = mutation({
     args: {

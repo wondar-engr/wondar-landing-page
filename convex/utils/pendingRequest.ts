@@ -1,8 +1,7 @@
+import { HOUR_MS } from "./constants/time";
 // How long a creative has to answer a booking request, and when they are
 // reminded. The request expires after 48 hours, or when the appointment
 // starts if that comes first.
-
-const HOUR_MS = 60 * 60 * 1000;
 
 export const PENDING_EXPIRY_HOURS = 48;
 

@@ -1,38 +1,19 @@
+import { CREATIVE_NO_SHOW_GRACE_MS, UNPAID_BALANCE_GRACE_MS, PAYMENT_FAST_WINDOW_MS, PAYMENT_FAST_EVERY_MS, PAYMENT_SLOW_EVERY_MS, PAYMENT_FLAG_AFTER_MS, CLIENT_STAGES, CLIENT_SEND_WINDOW_MS } from "../utils/constants/bookingTimings";
+import { MINUTE_MS } from "../utils/constants/time";
 import { internalMutation } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { sendNotification } from "../lib/notifications";
 import { bookingStartToUtcMs } from "@convex/utils/time";
 import { getBookingContext } from "./bookingContext";
 
-const MIN = 60 * 1000;
-const NO_SHOW_GRACE_MS = 30 * 60 * 1000; // keep equal to GRACE_CREATIVE_NO_SHOW_MS in bookingFns.ts
-const UNPAID_GRACE_MS = 20 * 60 * 1000; // keep equal to GRACE_UNPAID_FINAL_MS in bookingFns.ts
-
-const PAYMENT_FAST_WINDOW_MS = 2 * 60 * 60 * 1000;
-const PAYMENT_FAST_EVERY_MS = 30 * 60 * 1000;
-const PAYMENT_SLOW_EVERY_MS = 3 * 60 * 60 * 1000;
-const PAYMENT_FLAG_AFTER_MS = 24 * 60 * 60 * 1000;
-
-// Client ladder, measured against the booked start time (offset = now - start):
-// 1 = 3 days before (only while money is due)   2 = 24h before
-// 3 = 1h before   4 = 15 min before
-const CLIENT_STAGES = [
-    { stage: 1, at: -72 * 60 * MIN },
-    { stage: 2, at: -24 * 60 * MIN },
-    { stage: 3, at: -60 * MIN },
-    { stage: 4, at: -15 * MIN },
-    { stage: 5, at: 0 }, // start time: only sent while the balance is unpaid
-];
-const CLIENT_SEND_WINDOW_MS = 10 * MIN; // stages crossed longer ago than this are skipped silently
-
 // Stage ladder, measured against the booked start time:
 // 1 = 30 min before   2 = 5 min before   3 = 5 min after   4 = 15 min after
 function dueStageFor(offsetMs: number): number | null {
-    if (offsetMs < -30 * MIN) return 0; // too early: nothing due yet
-    if (offsetMs < -5 * MIN) return 1;
-    if (offsetMs < 5 * MIN) return 2;
-    if (offsetMs < 15 * MIN) return 3;
-    if (offsetMs < NO_SHOW_GRACE_MS) return 4;
+    if (offsetMs < -30 * MINUTE_MS) return 0; // too early: nothing due yet
+    if (offsetMs < -5 * MINUTE_MS) return 1;
+    if (offsetMs < 5 * MINUTE_MS) return 2;
+    if (offsetMs < 15 * MINUTE_MS) return 3;
+    if (offsetMs < CREATIVE_NO_SHOW_GRACE_MS) return 4;
     return null; // the no-show rule owns it from here
 }
 
@@ -45,7 +26,7 @@ function startReminderCopy(
     const session = `your session with ${clientName} for "${serviceName}"`;
 
     if (stage === 1 || (stage === 2 && offsetMs < 0)) {
-        const mins = Math.max(Math.round(-offsetMs / MIN), 1);
+        const mins = Math.max(Math.round(-offsetMs / MINUTE_MS), 1);
         return {
             title: "Get ready for your service",
             body: `Heads up: ${session} starts in about ${mins} minute${mins === 1 ? "" : "s"}. Get ready, and tap Start Service when you begin.`,
@@ -70,7 +51,7 @@ function startReminderCopy(
 }
 
 function clientDueStage(offsetMs: number) {
-    if (offsetMs >= UNPAID_GRACE_MS) return null; // past grace: the lifecycle job owns it
+    if (offsetMs >= UNPAID_BALANCE_GRACE_MS) return null; // past grace: the lifecycle job owns it
     let due = { stage: 0, crossedAgoMs: 0 };
     for (const s of CLIENT_STAGES) {
         if (offsetMs >= s.at) {
@@ -89,7 +70,7 @@ function clientReminderCopy(
     upfrontDue: string | null, // set when the client still has to pay upfront
     balanceDue: string | null, // set when upfront is paid but the balance isn't
 ) {
-    const mins = Math.max(Math.round(-offsetMs / MIN), 1);
+    const mins = Math.max(Math.round(-offsetMs / MINUTE_MS), 1);
     const when =
         stage === 1
             ? "in 3 days"

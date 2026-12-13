@@ -1,3 +1,4 @@
+import { HOUR_MS } from "../utils/constants/time";
 import { internalAction, internalQuery } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { getStripe } from "../lib/stripe";
@@ -12,7 +13,7 @@ import { getStripe } from "../lib/stripe";
  */
 
 // A payout normally settles within minutes (instant) or a few days (standard)
-const STALE_AFTER_MS = 6 * 60 * 60 * 1000;
+const STALE_AFTER_MS = 6 * HOUR_MS;
 const BATCH_SIZE = 100;
 
 type OpenPayout = {

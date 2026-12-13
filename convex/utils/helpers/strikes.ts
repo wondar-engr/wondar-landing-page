@@ -1,3 +1,4 @@
+import { APPEAL_DAYS, STRIKE_LIMIT, STRIKE_WINDOW_DAYS, STRIKE_WINDOW_MS, NO_SHOW_STRIKES, SUSPENSION_DAYS } from "../constants/strikes";
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
@@ -8,17 +9,7 @@ import {
     suspendForStrikes,
 } from "./suspensions";
 import { hoursUntilStart } from "../time";
-import {
-    APPEAL_DAYS,
-    STRIKE_LIMIT,
-    STRIKE_WINDOW_DAYS,
-    STRIKE_WINDOW_MS,
-    NO_SHOW_STRIKES,
-    SUSPENSION_DAYS,
-    reasonForCancellation,
-    strikesForCancellation,
-    type StrikeReason,
-} from "../strikes";
+import { reasonForCancellation, strikesForCancellation, type StrikeReason } from "../strikes";
 
 /** A creative's strikes that still count: inside the 3 month window and not removed on appeal. */
 export async function getActiveStrikes(

@@ -1,8 +1,6 @@
+import { QUOTE_BOOKING_PERCENT } from "../constants/fees";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { getConfigNumber } from "./config";
-
-/** A quote has no service setting its booking fee, so it takes this share. */
-const QUOTE_BOOKING_PERCENT = 30;
 
 /**
  * The fees on a booking made from a quote, from the admin settings. The

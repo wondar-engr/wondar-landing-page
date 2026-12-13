@@ -1,3 +1,4 @@
+import { STRIKE_LIMIT, SUSPENSION_DAYS } from "../../../utils/constants/strikes";
 import { v } from "convex/values";
 import { query } from "../../../_generated/server";
 import { getAuthUserId } from "../../../auth";
@@ -12,11 +13,7 @@ import {
     earnsStrike,
     getActiveStrikes,
 } from "../../../utils/helpers/strikes";
-import {
-    STRIKE_LIMIT,
-    SUSPENSION_DAYS,
-    strikesForCancellation,
-} from "../../../utils/strikes";
+import { strikesForCancellation } from "../../../utils/strikes";
 
 /**
  * What cancelling right now would do, for the person asking. Uses the same

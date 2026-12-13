@@ -1,3 +1,4 @@
+import { HOUR_MS } from "../constants/time";
 import { internal } from "../../_generated/api";
 import { Doc } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
@@ -25,7 +26,7 @@ export async function clientRefundPercent(
         booking.startTime,
         timezone,
     );
-    const now = refundPercentFor((startMs - atMs) / 3_600_000, tiers);
+    const now = refundPercentFor((startMs - atMs) / HOUR_MS, tiers);
 
     // Moving the booking never earns a better tier. Each approved
     // reschedule keeps the tier the booking had when it was requested.
@@ -38,7 +39,7 @@ export async function clientRefundPercent(
                 timezone,
             );
             return refundPercentFor(
-                (oldStartMs - h.requestedAt) / 3_600_000,
+                (oldStartMs - h.requestedAt) / HOUR_MS,
                 tiers,
             );
         });

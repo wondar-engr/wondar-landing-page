@@ -1,14 +1,8 @@
+import { APPEAL_DAYS, STRIKE_LIMIT, STRIKE_WINDOW_DAYS, STRIKE_WINDOW_MS, SUSPENSION_DAYS } from "../../../utils/constants/strikes";
 import { query } from "../../../_generated/server";
 import { getAuthUserId } from "../../../auth";
 import { countStrikes, getActiveStrikes } from "../../../utils/helpers/strikes";
-import {
-    APPEAL_DAYS,
-    STRIKE_LIMIT,
-    STRIKE_WINDOW_DAYS,
-    STRIKE_WINDOW_MS,
-    SUSPENSION_DAYS,
-    standingFor,
-} from "../../../utils/strikes";
+import { standingFor } from "../../../utils/strikes";
 
 /** The signed-in creative's disciplinary standing and the strikes behind it. */
 export const getMyStanding = query({

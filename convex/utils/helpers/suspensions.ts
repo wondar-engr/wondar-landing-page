@@ -1,11 +1,10 @@
+import { SUSPENSION_DAYS } from "../constants/strikes";
+import { DAY_MS } from "../constants/time";
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import { sendNotification } from "../../lib/notifications";
-import { SUSPENSION_DAYS } from "../strikes";
 import { DEBT_LIMIT_DAYS } from "../constants/debts";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Sets the profile (and creative profile, so they drop out of search) to a status. */
 async function setAccountStatus(

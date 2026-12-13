@@ -1,3 +1,4 @@
+import type { TrailAmounts, TrailPayment } from "./types/money";
 import { estimateCardFee } from "./stripeFee";
 
 /**
@@ -6,34 +7,6 @@ import { estimateCardFee } from "./stripeFee";
  *   client paid = refunded to client + Stripe's fee
  *               + what the creative keeps + Wondar's share
  */
-
-export interface TrailPayment {
-    totalCharged: number;
-    creativeEarnings: number;
-    platformEarnings: number;
-    stripeFee?: number;
-    refundedAmount?: number;
-    creativeReturned?: number;
-    offline: boolean;
-}
-
-export interface TrailAmounts {
-    clientPaid: number;
-    clientFee: number;
-    creativeFee: number;
-    travelFee: number;
-    sentToCreative: number;
-    /** Kept out of this payment to cover an earlier shortfall */
-    heldForDebt: number;
-    takenBack: number;
-    stillOwed: number;
-    refunded: number;
-    stripeFee: number;
-    /** Stripe hasn't reported the fee, so this is its standard price */
-    stripeFeeEstimated: boolean;
-    creativeKeeps: number;
-    wondarNet: number;
-}
 
 export function paymentTrail(
     payment: TrailPayment,

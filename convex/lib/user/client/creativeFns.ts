@@ -1,11 +1,8 @@
+import { THIRTY_DAYS_MS } from "../../../utils/constants/time";
 import { paginationOptsValidator } from "convex/server";
 import { mutation, query } from "../../../_generated/server";
 import { getAuthUserId } from "../../../auth";
-import {
-    calculateDistance,
-    getBoundingBox,
-    THIRTY_DAYS_MS,
-} from "../../../utils/helpers";
+import { calculateDistance, getBoundingBox } from "../../../utils/helpers";
 import { v } from "convex/values";
 import { publicWorkAddress } from "@convex/utils/helpers/address";
 

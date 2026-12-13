@@ -1,4 +1,4 @@
-import type { TrailAmounts } from "./moneyTrail";
+import type { TrailAmounts } from "./types/money";
 
 /** Every payment on a booking added up. */
 export function moneyTotals(payments: (TrailAmounts & { offline: boolean })[]) {

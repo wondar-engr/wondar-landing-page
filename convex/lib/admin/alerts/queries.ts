@@ -1,22 +1,13 @@
+import type { AdminAlert } from "../../../utils/types/alerts";
+import { DEBT_NOTICE_DAYS } from "../../../utils/constants/alerts";
+import { CANCELLATION_WINDOW_MS } from "../../../utils/constants/cancellations";
+import { DAY_MS } from "../../../utils/constants/time";
 import { query, type QueryCtx } from "../../../_generated/server";
 import { hasAccess, isAdminRole } from "../../../utils/access";
 import { DEBT_LIMIT_DAYS } from "../../../utils/constants/debts";
 import { profileName } from "../../../utils/helpers/adminAlerts";
 import { getAuthUserProfile } from "../../../utils/helpers/auth";
 import { formatCents } from "../../../utils/helpers/bookings";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** A debt is raised this many days before the account is disabled. */
-const DEBT_NOTICE_DAYS = 15;
-const FLAG_WINDOW_MS = 90 * DAY_MS;
-
-export interface AdminAlert {
-    id: string;
-    title: string;
-    detail: string;
-    path: string;
-    at: number;
-}
 
 async function profileOf(ctx: QueryCtx, userId: string) {
     return ctx.db
@@ -112,7 +103,7 @@ export const listAlerts = query({
                 .collect();
             for (const p of flagged) {
                 const flag = p.cancellationFlag!;
-                if (Date.now() - flag.lastCancelledAt > FLAG_WINDOW_MS) continue;
+                if (Date.now() - flag.lastCancelledAt > CANCELLATION_WINDOW_MS) continue;
                 alerts.push({
                     id: `flag-${p._id}`,
                     title: `${profileName(p)} was flagged`,

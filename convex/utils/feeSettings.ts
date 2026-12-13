@@ -1,10 +1,3 @@
-/** The fee settings that depend on each other. */
-export const FEE_SETTING_KEYS = [
-    "platform_fee_percent_creative",
-    "booking_fee_percent_min",
-    "booking_fee_percent_max",
-] as const;
-
 /** A reason these fee settings can't be saved together, or null when fine. */
 export function validateFeeSettings({
     creativePercent,

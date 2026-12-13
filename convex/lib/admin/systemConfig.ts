@@ -1,9 +1,10 @@
+import { FEE_SETTING_KEYS } from "../../utils/constants/fees";
 import { mutation, query } from "../../_generated/server";
 import { SystemConfigCategoryUnion } from "../../unions";
 import { ConvexError, v } from "convex/values";
 import { requireAccessProfile } from "../../utils/helpers/auth";
 import { validateRefundTiers } from "../../utils/refundPolicy";
-import { FEE_SETTING_KEYS, validateFeeSettings } from "../../utils/feeSettings";
+import { validateFeeSettings } from "../../utils/feeSettings";
 import { getConfigNumber } from "../../utils/helpers/config";
 
 /**

@@ -1,23 +1,17 @@
-import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import {
-    DEFAULT_GAS_PRICE_CENTS,
-    DEFAULT_GAS_PRICE_KEY,
-    FUEL_PRICES_KEY,
-} from "../constants/fuel";
+import type { DbCtx, Point } from "../types/common";
+import type { FuelPrices } from "../types/fuel";
+import { DEFAULT_GAS_PRICE_CENTS, DEFAULT_GAS_PRICE_KEY, FUEL_PRICES_KEY } from "../constants/fuel";
 import {
     DEFAULT_TRAVEL_MPG,
     DEFAULT_TRAVEL_WEAR_CENTS,
     TRAVEL_MPG_KEY,
     TRAVEL_WEAR_KEY,
 } from "../constants/travel";
-import { gasPriceFor, type FuelPrices } from "../fuel";
+import { gasPriceFor } from "../fuel";
 import { calculateDistance } from "../helpers";
 import { travelCardFeeCents, travelFeeCents } from "../travelFee";
 
-type Ctx = QueryCtx | MutationCtx;
-type Point = { lat: number; lng: number };
-
-async function configValue(ctx: Ctx, key: string) {
+async function configValue(ctx: DbCtx, key: string) {
     const row = await ctx.db
         .query("systemConfig")
         .withIndex("by_key", q => q.eq("key", key))
@@ -25,13 +19,13 @@ async function configValue(ctx: Ctx, key: string) {
     return row?.value as unknown;
 }
 
-async function positiveNumber(ctx: Ctx, key: string, fallback: number) {
+async function positiveNumber(ctx: DbCtx, key: string, fallback: number) {
     const value = await configValue(ctx, key);
     return typeof value === "number" && value > 0 ? value : fallback;
 }
 
 /** Cents per gallon to use for a US state. */
-export async function gasPriceForState(ctx: Ctx, state: string | undefined) {
+export async function gasPriceForState(ctx: DbCtx, state: string | undefined) {
     const [prices, fallback] = await Promise.all([
         configValue(ctx, FUEL_PRICES_KEY),
         positiveNumber(ctx, DEFAULT_GAS_PRICE_KEY, DEFAULT_GAS_PRICE_CENTS),
@@ -48,7 +42,7 @@ export async function gasPriceForState(ctx: Ctx, state: string | undefined) {
  * client. Distance is in a straight line. Gas is priced where the creative is.
  */
 export async function getTravelCost(
-    ctx: Ctx,
+    ctx: DbCtx,
     from: Point & { state?: string },
     to: Point,
 ) {

@@ -1,3 +1,4 @@
+import { MINUTE_MS } from "../../utils/constants/time";
 import { internalMutation } from "../../_generated/server";
 import { getAuthUserId } from "../../auth";
 import { CustomError } from "../../utils/errorUtils";
@@ -22,13 +23,13 @@ export const createPhoneVerificationCodeEntry = internalMutation({
 
             if (existingEntry) {
                 await ctx.db.patch(existingEntry._id, {
-                    expiresAt: Date.now() + 5 * 60 * 1000, // Code valid for 5 minutes
+                    expiresAt: Date.now() + 5 * MINUTE_MS, // Code valid for 5 minutes
                     attempts: existingEntry.attempts + 1,
                 });
             } else {
                 await ctx.db.insert("phoneVerificationCodes", {
                     phoneNumber,
-                    expiresAt: Date.now() + 5 * 60 * 1000, // Code valid for 5 minutes
+                    expiresAt: Date.now() + 5 * MINUTE_MS, // Code valid for 5 minutes
                     attempts: 1,
                     verified: false,
                     userId,

@@ -1,10 +1,9 @@
+import { DAY_MS } from "../utils/constants/time";
 import { internalMutation } from "../_generated/server";
 import { sendNotification } from "../lib/notifications";
 import { internal } from "../_generated/api";
 import { DEBT_LIMIT_DAYS, DEBT_WARNING_DAYS } from "../utils/constants/debts";
 import { suspendForDebt } from "../utils/helpers/suspensions";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Refund debts that stay unpaid: the creative is warned at 75 days and their

@@ -1,3 +1,4 @@
+import { HOUR_MS } from "../../../utils/constants/time";
 import { v } from "convex/values";
 import { mutation } from "../../../_generated/server";
 import { internal } from "../../../_generated/api";
@@ -15,7 +16,6 @@ export const CONTACT_TOPICS = [
 
 const MAX_MESSAGE = 4000;
 const MAX_PER_HOUR = 3;
-const HOUR_MS = 60 * 60 * 1000;
 
 export const submit = mutation({
     args: {

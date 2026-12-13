@@ -1,8 +1,7 @@
+import { RESCHEDULE_WINDOW_MS } from "../../../utils/constants/reschedule";
 import { v } from "convex/values";
 import { query } from "../../../_generated/server";
 import { requireAccessProfile } from "../../../utils/helpers/auth";
-
-const WINDOW_MS = 90 * 24 * 60 * 60 * 1000; // 3 months
 
 /** A client's reschedule requests and cancellations over the last 3 months. */
 export const getUserReschedules = query({
@@ -10,7 +9,7 @@ export const getUserReschedules = query({
   handler: async (ctx, { userId }) => {
     await requireAccessProfile(ctx, "users");
 
-    const since = Date.now() - WINDOW_MS;
+    const since = Date.now() - RESCHEDULE_WINDOW_MS;
     const bookings = await ctx.db
       .query("bookings")
       .withIndex("by_client", (q) => q.eq("clientId", userId))
@@ -67,7 +66,7 @@ export const getFrequentReschedulers = query({
   handler: async (ctx, { minCount = 3 }) => {
     await requireAccessProfile(ctx, "users");
 
-    const since = Date.now() - WINDOW_MS;
+    const since = Date.now() - RESCHEDULE_WINDOW_MS;
     // Only bookings touched in the window can hold a recent request
     const bookings = await ctx.db.query("bookings").collect();
 

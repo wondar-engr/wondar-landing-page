@@ -1,3 +1,4 @@
+import { DAY_MS } from "../../utils/constants/time";
 import { v } from "convex/values";
 import { mutation, query } from "../../_generated/server";
 import { getAuthUserId } from "../../auth";
@@ -272,7 +273,7 @@ export const suspendUser = mutation({
       }
 
       const now = Date.now();
-      const endDate = now + lengthInDays * 24 * 60 * 60 * 1000;
+      const endDate = now + lengthInDays * DAY_MS;
 
       // Create suspension record
       await ctx.db.insert("userSuspensions", {

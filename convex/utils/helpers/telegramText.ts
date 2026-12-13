@@ -1,4 +1,4 @@
-import type { MentionedNames } from "../../lib/appActions/telegramNames";
+import type { MentionedNames } from "../types/telegram";
 
 /**
  * Finds the ids that Telegram messages print after a label ("Booking: ...",

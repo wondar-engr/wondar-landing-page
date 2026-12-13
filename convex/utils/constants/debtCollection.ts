@@ -1,5 +1,4 @@
-const SECOND_MS = 1000;
-
+import { SECOND_MS } from "./time";
 /**
  * Stripe makes a payment's transfer a moment after the payment succeeds. These
  * are the waits before looking again.

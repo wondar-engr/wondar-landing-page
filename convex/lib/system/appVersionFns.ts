@@ -1,3 +1,4 @@
+import { DAY_MS } from "../../utils/constants/time";
 import { mutation, query, type QueryCtx } from "../../_generated/server";
 import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "../../auth";
@@ -17,7 +18,7 @@ import {
 import { getUserSettingsRow } from "../../utils/userSettings";
 
 const CONFIG_KEY = "app_update";
-const SEEN_REFRESH_MS = 24 * 60 * 60 * 1000;
+const SEEN_REFRESH_MS = DAY_MS;
 
 const platformValidator = v.object({
   minVersion: v.string(),

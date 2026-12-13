@@ -1,11 +1,6 @@
+import { CREATIVE_CANCEL_LIMIT, CLIENT_CANCEL_LIMIT, CANCELLATION_WINDOW_MS } from "../constants/cancellations";
 import { MutationCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
-
-// Creatives get strikes instead (see strikes.ts). Clients are flagged for
-// the admin to review.
-const CREATIVE_CANCEL_LIMIT = 3;
-const CLIENT_CANCEL_LIMIT = 3;
-const WINDOW_MS = 90 * 24 * 60 * 60 * 1000; // 3 months
 
 export async function checkAndFlagCancellations(
     ctx: MutationCtx,
@@ -20,7 +15,7 @@ export async function checkAndFlagCancellations(
 
     if (!profile) return;
 
-    const windowStart = Date.now() - WINDOW_MS;
+    const windowStart = Date.now() - CANCELLATION_WINDOW_MS;
     const limit =
         role === "CREATIVE" ? CREATIVE_CANCEL_LIMIT : CLIENT_CANCEL_LIMIT;
 

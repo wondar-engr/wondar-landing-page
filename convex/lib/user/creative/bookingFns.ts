@@ -1,3 +1,4 @@
+import { HOUR_MS } from "../../../utils/constants/time";
 import { paginationOptsValidator } from "convex/server";
 import { toBookingCard } from "../../../utils/helpers/bookingLists";
 import { CREATIVE_ACTION_STATUSES } from "../../../utils/constants/bookingBadges";
@@ -371,7 +372,7 @@ export const startService = mutation({
             booking.endTime,
             clientTimezone,
         );
-        const oneHourBefore = bookingStartMs - 60 * 60 * 1000;
+        const oneHourBefore = bookingStartMs - HOUR_MS;
 
         if (now < oneHourBefore) {
             throwAppError(

@@ -1,3 +1,4 @@
+import { CREATIVE_NO_SHOW_GRACE_MS, UNPAID_BALANCE_GRACE_MS, AUTO_COMPLETE_GRACE_MS, DISPUTE_OVERDUE_MS } from "../utils/constants/bookingTimings";
 import { sendNotification } from "../lib/notifications";
 import { internalMutation } from "../_generated/server";
 import { internal } from "@convex/_generated/api";
@@ -8,11 +9,6 @@ import {
     dueReminderHour,
     pendingDeadlineMs,
 } from "../utils/pendingRequest";
-
-const GRACE_CREATIVE_NO_SHOW_MS = 30 * 60 * 1000;
-const GRACE_AUTO_COMPLETE_MS = 60 * 60 * 1000;
-const GRACE_UNPAID_FINAL_MS = 20 * 60 * 1000;
-const DISPUTE_OVERDUE_MS = 48 * 60 * 60 * 1000;
 
 export const processBookingLifecycle = internalMutation({
     args: {},
@@ -190,7 +186,7 @@ export const processBookingLifecycle = internalMutation({
             if (
                 booking.status === "PAID" &&
                 booking.paymentPhase === "UPFRONT_PAID" &&
-                now > startMs + GRACE_UNPAID_FINAL_MS
+                now > startMs + UNPAID_BALANCE_GRACE_MS
             ) {
                 await ctx.db.patch(booking._id, {
                     status: "DISPUTE",
@@ -250,7 +246,7 @@ export const processBookingLifecycle = internalMutation({
             if (
                 (booking.status === "CONFIRMED" || booking.status === "PAID") &&
                 booking.paymentPhase === "FULLY_SETTLED" &&
-                now > startMs + GRACE_CREATIVE_NO_SHOW_MS
+                now > startMs + CREATIVE_NO_SHOW_GRACE_MS
             ) {
                 await ctx.db.patch(booking._id, {
                     status: "DISPUTE",
@@ -357,7 +353,7 @@ export const processBookingLifecycle = internalMutation({
             // ── 4. IN_PROGRESS — auto-complete after end + 60min ─────
             if (
                 booking.status === "IN_PROGRESS" &&
-                now > endMs + GRACE_AUTO_COMPLETE_MS
+                now > endMs + AUTO_COMPLETE_GRACE_MS
             ) {
                 const settled = booking.paymentPhase === "FULLY_SETTLED";
                 await ctx.db.patch(booking._id, {

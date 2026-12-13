@@ -1,3 +1,4 @@
+import type { MentionedNames } from "../../utils/types/telegram";
 import { v } from "convex/values";
 import { internalQuery, QueryCtx } from "../../_generated/server";
 import { profileName } from "../../utils/helpers/adminAlerts";
@@ -11,25 +12,6 @@ import { getProfileByUserId } from "../../utils/helpers/profile";
 async function nameOf(ctx: QueryCtx, userId: string): Promise<string> {
     const profile = await getProfileByUserId(ctx, userId);
     return profile ? profileName(profile) : "unknown user";
-}
-
-export interface BookingNames {
-    orderNo: string;
-    service: string;
-    creative: string;
-    client: string;
-}
-
-export interface QuoteNames {
-    title: string;
-    creative: string;
-    client: string;
-}
-
-export interface MentionedNames {
-    bookings: Record<string, BookingNames>;
-    quotes: Record<string, QuoteNames>;
-    users: Record<string, string>;
 }
 
 export const describeIds = internalQuery({

@@ -1,3 +1,4 @@
+import { MINUTE_MS, HOUR_MS, DAY_MS } from "./constants/time";
 /**
  * Convex-side time utilities.
  * These run in the Convex backend (Node.js / V8 isolate).
@@ -69,7 +70,7 @@ export function bookingStartToUtcMs(
     clientTimezone: string,
 ): number {
     const offsetMs = getTimezoneOffsetMs(dateBooked, clientTimezone);
-    return dateBooked - offsetMs + startTime * 60 * 1000;
+    return dateBooked - offsetMs + startTime * MINUTE_MS;
 }
 
 export function bookingEndToUtcMs(
@@ -78,7 +79,7 @@ export function bookingEndToUtcMs(
     clientTimezone: string,
 ): number {
     const offsetMs = getTimezoneOffsetMs(dateBooked, clientTimezone);
-    return dateBooked - offsetMs + endTime * 60 * 1000;
+    return dateBooked - offsetMs + endTime * MINUTE_MS;
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -309,8 +310,8 @@ export function getRelativeTime(timestamp: number, now = Date.now()): string {
     const diff = now - timestamp;
 
     const minutes = Math.floor(diff / 60000);
-    const hours = Math.floor(diff / 3600000);
-    const days = Math.floor(diff / 86400000);
+    const hours = Math.floor(diff / HOUR_MS);
+    const days = Math.floor(diff / DAY_MS);
 
     if (minutes < 1) return "Just now";
     if (minutes < 60) return `${minutes}m ago`;
@@ -333,5 +334,5 @@ export function hoursUntilStart(
         booking.startTime,
         booking.clientTimezone ?? "UTC",
     );
-    return (startMs - now) / (60 * 60 * 1000);
+    return (startMs - now) / (HOUR_MS);
 }

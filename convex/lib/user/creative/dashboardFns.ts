@@ -1,3 +1,4 @@
+import { DAY_MS } from "../../../utils/constants/time";
 import { CREATIVE_ACTION_STATUSES } from "../../../utils/constants/bookingBadges";
 import { query } from "@convex/_generated/server";
 import { getAuthUserId } from "@convex/auth";
@@ -268,7 +269,7 @@ export const getEarningsSnapshot = query({
         if (!userId) return null;
 
         const startOfThisWeek = localStartOfWeek(args.timezone);
-        const startOfLastWeek = startOfThisWeek - 7 * 24 * 60 * 60 * 1000;
+        const startOfLastWeek = startOfThisWeek - 7 * DAY_MS;
 
         // ── Pull from transactions — already net of platform fee ──
         const transactions = await ctx.db

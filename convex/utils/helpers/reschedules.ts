@@ -2,14 +2,7 @@ import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { hoursUntilStart } from "../time";
-import {
-    DEFAULT_MAX_RESCHEDULES,
-    MAX_RESCHEDULES_KEY,
-    RESCHEDULE_CUTOFF_HOURS,
-} from "../constants/reschedule";
-
-const WINDOW_MS = 90 * 24 * 60 * 60 * 1000; // 3 months
-const ALERT_AT = 5;
+import { DEFAULT_MAX_RESCHEDULES, MAX_RESCHEDULES_KEY, RESCHEDULE_CUTOFF_HOURS, RESCHEDULE_WINDOW_MS, FREQUENT_RESCHEDULE_ALERT_AT } from "../constants/reschedule";
 
 /**
  * Counts how often a client has asked to reschedule in the last 3 months and
@@ -20,7 +13,7 @@ export async function checkFrequentRescheduling(
     clientId: string,
     bookingId: string,
 ) {
-    const since = Date.now() - WINDOW_MS;
+    const since = Date.now() - RESCHEDULE_WINDOW_MS;
     const bookings = await ctx.db
         .query("bookings")
         .withIndex("by_client", q => q.eq("clientId", clientId))
@@ -34,7 +27,7 @@ export async function checkFrequentRescheduling(
 
     // The request being made right now is not in the history yet
     const total = count + 1;
-    if (total < ALERT_AT) return total;
+    if (total < FREQUENT_RESCHEDULE_ALERT_AT) return total;
 
     await ctx.scheduler.runAfter(
         0,

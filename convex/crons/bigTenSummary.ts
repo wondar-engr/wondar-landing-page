@@ -1,3 +1,4 @@
+import { HOUR_MS } from "../utils/constants/time";
 import { internalMutation, MutationCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { loadAppStatus } from "../utils/helpers/bigTen";
@@ -51,7 +52,7 @@ export async function runSummary(ctx: MutationCtx, force: boolean) {
     const emails = new Set(testers.map(t => t.email));
     const testerReports = reportsAll.filter(r => emails.has(r.email));
 
-    const sinceMs = Date.now() - 12 * 60 * 60 * 1000;
+    const sinceMs = Date.now() - 12 * HOUR_MS;
     const remindersToday = (
         await ctx.db
             .query("bigTenMessages")

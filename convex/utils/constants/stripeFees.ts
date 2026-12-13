@@ -1,5 +1,4 @@
-const MINUTE_MS = 60 * 1000;
-
+import { MINUTE_MS } from "./time";
 /** How long to wait before each further try at reading a card fee. */
 export const STRIPE_FEE_RETRY_DELAYS_MS = [
     MINUTE_MS,

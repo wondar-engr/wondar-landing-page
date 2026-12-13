@@ -1,18 +1,10 @@
+import type { SearchResult } from "../../../utils/types/search";
+import { SEARCH_RESULTS_PER_KIND } from "../../../utils/constants/search";
 import { v } from "convex/values";
 import { query } from "../../../_generated/server";
 import { hasAccess, isAdminRole } from "../../../utils/access";
 import { profileName } from "../../../utils/helpers/adminAlerts";
 import { getAuthUserProfile } from "../../../utils/helpers/auth";
-
-const PER_KIND = 5;
-
-export interface SearchResult {
-    kind: "BOOKING" | "USER" | "SERVICE";
-    id: string;
-    title: string;
-    detail: string;
-    path: string;
-}
 
 /** Bookings, people and services matching a term, for the top search bar. */
 export const searchAll = query({
@@ -32,7 +24,7 @@ export const searchAll = query({
             const bookings = await ctx.db.query("bookings").order("desc").collect();
             for (const b of bookings
                 .filter(b => has(b.orderNo))
-                .slice(0, PER_KIND)) {
+                .slice(0, SEARCH_RESULTS_PER_KIND)) {
                 const service = await ctx.db.get(b.serviceId);
                 results.push({
                     kind: "BOOKING",
@@ -55,7 +47,7 @@ export const searchAll = query({
                         p.tag,
                     ),
                 )
-                .slice(0, PER_KIND)) {
+                .slice(0, SEARCH_RESULTS_PER_KIND)) {
                 results.push({
                     kind: "USER",
                     id: p._id,
@@ -70,7 +62,7 @@ export const searchAll = query({
             const services = await ctx.db.query("services").collect();
             for (const s of services
                 .filter(s => !s.deleteStatus && has(s.name))
-                .slice(0, PER_KIND)) {
+                .slice(0, SEARCH_RESULTS_PER_KIND)) {
                 results.push({
                     kind: "SERVICE",
                     id: s._id,

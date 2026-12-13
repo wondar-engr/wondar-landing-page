@@ -1,3 +1,4 @@
+import { STRIKE_LIMIT, STRIKE_WINDOW_MS } from "../../../utils/constants/strikes";
 import { v } from "convex/values";
 import { mutation, query } from "../../../_generated/server";
 import { requireAccessProfile } from "../../../utils/helpers/auth";
@@ -6,7 +7,6 @@ import {
   getActiveStrikes,
   liftStrikeSuspensionIfBelowLimit,
 } from "../../../utils/helpers/strikes";
-import { STRIKE_LIMIT, STRIKE_WINDOW_MS } from "../../../utils/strikes";
 
 /** A creative's strikes, newest first, with whether each still counts. */
 export const getUserStrikes = query({

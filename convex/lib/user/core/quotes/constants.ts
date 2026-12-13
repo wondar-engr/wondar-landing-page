@@ -1,6 +1,7 @@
-export const QUOTE_RESPONSE_WINDOW_MS = 48 * 60 * 60 * 1000; // 48 hours
+import { HOUR_MS } from "../../../../utils/constants/time";
+export const QUOTE_RESPONSE_WINDOW_MS = 48 * HOUR_MS; // 48 hours
 
-export const QUOTE_REMINDER_BEFORE_MS = 6 * 60 * 60 * 1000; // 6 hours before deadline
+export const QUOTE_REMINDER_BEFORE_MS = 6 * HOUR_MS; // 6 hours before deadline
 export const DECLINE_REASONS = [
     "Payment too low",
     "Not available that day",

@@ -1,3 +1,4 @@
+import { HOUR_MS } from "./time";
 // Wondar Big Ten pilot settings
 // Keep the end date label on /dashboard/big-ten in step with PILOT_END_DATE.
 
@@ -13,7 +14,7 @@ export const REMINDER_HOUR = 18;
 export const SUMMARY_HOUR = 23;
 
 // Don't remind the same person twice in a day, even if the cron fires twice
-export const MIN_REMINDER_GAP_MS = 20 * 60 * 60 * 1000;
+export const MIN_REMINDER_GAP_MS = 20 * HOUR_MS;
 
 // Resend allows about 2 requests a second
 export const EMAIL_GAP_MS = 1500;
