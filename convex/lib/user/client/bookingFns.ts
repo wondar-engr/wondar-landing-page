@@ -1,3 +1,7 @@
+import { paginationOptsValidator } from "convex/server";
+import { toBookingCard } from "../../../utils/helpers/bookingLists";
+import { CLIENT_ACTION_STATUSES } from "../../../utils/constants/bookingBadges";
+import type { Doc } from "../../../_generated/dataModel";
 import { mutation, query, QueryCtx } from "../../../_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId } from "../../../auth";
@@ -609,5 +613,66 @@ export const cancelBooking = mutation({
         );
 
         return { success: true };
+    },
+});
+
+// ==========================================
+// BOOKINGS LIST, A PAGE AT A TIME
+// ==========================================
+
+export const getClientBookingsPaginated = query({
+    args: {
+        paginationOpts: paginationOptsValidator,
+        status: v.optional(BookingStatusUnion),
+    },
+    handler: async (ctx, { paginationOpts, status }) => {
+        const clientId = await getAuthUserId(ctx);
+        if (!clientId) return { page: [], isDone: true, continueCursor: "" };
+
+        const bookings = ctx.db.query("bookings");
+        const result = await (
+            status
+                ? bookings.withIndex("by_client_status", q =>
+                      q.eq("clientId", clientId).eq("status", status),
+                  )
+                : bookings.withIndex("by_client", q =>
+                      q.eq("clientId", clientId),
+                  )
+        )
+            .order("desc")
+            .paginate(paginationOpts);
+
+        const page = await Promise.all(
+            result.page.map(async b => {
+                const { booking, service, person } = await toBookingCard(
+                    ctx,
+                    b,
+                    b.creativeId,
+                );
+                return { ...booking, service, creative: person };
+            }),
+        );
+        return { ...result, page };
+    },
+});
+
+/** How many bookings are waiting in each tab the badge counts. */
+export const getClientBookingCounts = query({
+    args: {},
+    handler: async ctx => {
+        const clientId = await getAuthUserId(ctx);
+        const counts: Partial<Record<Doc<"bookings">["status"], number>> = {};
+        if (!clientId) return counts;
+
+        for (const status of CLIENT_ACTION_STATUSES) {
+            const rows = await ctx.db
+                .query("bookings")
+                .withIndex("by_client_status", q =>
+                    q.eq("clientId", clientId).eq("status", status),
+                )
+                .collect();
+            counts[status] = rows.length;
+        }
+        return counts;
     },
 });

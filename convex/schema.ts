@@ -526,6 +526,9 @@ const schema = defineSchema({
         .index("by_orderNo", ["orderNo"])
         .index("by_client", ["clientId"])
         .index("by_creative", ["creativeId"])
+        .index("by_client_status", ["clientId", "status"])
+        .index("by_creative_status", ["creativeId", "status"])
+        .index("by_creative_date", ["creativeId", "dateBooked"])
         .index("by_status", ["status"])
         .index("by_serviceId", ["serviceId"])
         .index("by_paymentPhase", ["paymentPhase"]),

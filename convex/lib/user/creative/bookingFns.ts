@@ -1,3 +1,7 @@
+import { paginationOptsValidator } from "convex/server";
+import { toBookingCard } from "../../../utils/helpers/bookingLists";
+import { CREATIVE_ACTION_STATUSES } from "../../../utils/constants/bookingBadges";
+import type { Doc } from "../../../_generated/dataModel";
 import { mutation, query } from "../../../_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId } from "../../../auth";
@@ -732,5 +736,106 @@ export const updateJobCompletionDocs = mutation({
         });
 
         return { success: true };
+    },
+});
+
+// ==========================================
+// BOOKINGS LIST, A PAGE AT A TIME
+// ==========================================
+
+export const getCreativeBookingsPaginated = query({
+    args: {
+        paginationOpts: paginationOptsValidator,
+        status: v.optional(BookingStatusUnion),
+    },
+    handler: async (ctx, { paginationOpts, status }) => {
+        const creativeId = await getAuthUserId(ctx);
+        if (!creativeId) return { page: [], isDone: true, continueCursor: "" };
+
+        const bookings = ctx.db.query("bookings");
+        const result = await (
+            status
+                ? bookings.withIndex("by_creative_status", q =>
+                      q.eq("creativeId", creativeId).eq("status", status),
+                  )
+                : bookings.withIndex("by_creative", q =>
+                      q.eq("creativeId", creativeId),
+                  )
+        )
+            .order("desc")
+            .paginate(paginationOpts);
+
+        const page = await Promise.all(
+            result.page.map(async b => {
+                const { booking, service, person } = await toBookingCard(
+                    ctx,
+                    b,
+                    b.clientId,
+                );
+                return { ...booking, service, client: person };
+            }),
+        );
+        return { ...result, page };
+    },
+});
+
+/** How many bookings are waiting in each tab the badge counts. */
+export const getCreativeBookingCounts = query({
+    args: {},
+    handler: async ctx => {
+        const creativeId = await getAuthUserId(ctx);
+        const counts: Partial<Record<Doc<"bookings">["status"], number>> = {};
+        if (!creativeId) return counts;
+
+        for (const status of CREATIVE_ACTION_STATUSES) {
+            const rows = await ctx.db
+                .query("bookings")
+                .withIndex("by_creative_status", q =>
+                    q.eq("creativeId", creativeId).eq("status", status),
+                )
+                .collect();
+            counts[status] = rows.length;
+        }
+        return counts;
+    },
+});
+
+/** A creative's bookings between two days, for the calendar. */
+export const getCreativeCalendar = query({
+    args: { from: v.number(), to: v.number() },
+    handler: async (ctx, { from, to }) => {
+        const creativeId = await getAuthUserId(ctx);
+        if (!creativeId) return [];
+
+        const bookings = await ctx.db
+            .query("bookings")
+            .withIndex("by_creative_date", q =>
+                q
+                    .eq("creativeId", creativeId)
+                    .gte("dateBooked", from)
+                    .lt("dateBooked", to),
+            )
+            .collect();
+
+        return Promise.all(
+            bookings
+                // Only what is still on
+                .filter(
+                    b => b.status !== "CANCELLED" && b.status !== "REFUNDED",
+                )
+                .sort(
+                    (a, b) =>
+                        a.dateBooked - b.dateBooked ||
+                        a.startTime - b.startTime,
+                )
+                .map(async b => {
+                    const { booking, service, person } = await toBookingCard(
+                        ctx,
+                        b,
+                        b.clientId,
+                    );
+                    return { ...booking, service, client: person };
+                }),
+        );
     },
 });

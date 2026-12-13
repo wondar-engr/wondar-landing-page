@@ -1,3 +1,4 @@
+import { CLIENT_ACTION_STATUSES } from "../../../utils/constants/bookingBadges";
 import { query } from "../../../_generated/server";
 import { getAuthUserId } from "@convex/auth";
 
@@ -35,8 +36,8 @@ export const getClientDrawerData = query({
             b => b.status === "COMPLETED",
         ).length;
 
-        const pendingBookings = bookings.filter(
-            b => b.status === "PENDING" || b.status === "CONFIRMED",
+        const pendingBookings = bookings.filter(b =>
+            (CLIENT_ACTION_STATUSES as readonly string[]).includes(b.status),
         ).length;
 
         // ==========================================

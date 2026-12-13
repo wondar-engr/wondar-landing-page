@@ -1,3 +1,4 @@
+import { CREATIVE_ACTION_STATUSES } from "../../../utils/constants/bookingBadges";
 import { query } from "@convex/_generated/server";
 import { getAuthUserId } from "@convex/auth";
 import {
@@ -376,10 +377,10 @@ export const getTabBadges = query({
             b => b.status === "IN_PROGRESS",
         );
 
-        const actionableBookings =
-            pendingBookings.length +
-            disputeBookings.length +
-            inProgressBookings.length;
+        // The same statuses the bookings tabs put a number on
+        const actionableBookings = allBookings.filter(b =>
+            (CREATIVE_ACTION_STATUSES as readonly string[]).includes(b.status),
+        ).length;
 
         // Unread notifications count
         const unreadNotifications = await ctx.db
