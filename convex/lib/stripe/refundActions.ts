@@ -7,6 +7,8 @@ import { internalAction } from "../../_generated/server";
 import { getStripe } from "./index";
 import { balanceRefund, upfrontRefund } from "../../utils/refundPolicy";
 import { takeBackFromCreative } from "../../utils/helpers/stripeReversal";
+import { TRANSFER_WAIT_DELAYS_MS } from "../../utils/constants/debtCollection";
+import { DebtCollectionSourceUnion } from "../../validators/unions/payments";
 
 const errorText = (error: unknown) =>
     error instanceof Error ? error.message : String(error);
@@ -138,8 +140,12 @@ export const processCancellationRefund = internalAction({
 
 /** Collects what a creative owes out of a booking payment that just landed. */
 export const collectDebtsFromPayment = internalAction({
-    args: { creativeId: v.string(), stripePaymentIntentId: v.string() },
-    handler: async (ctx, { creativeId, stripePaymentIntentId }) => {
+    args: {
+        creativeId: v.string(),
+        stripePaymentIntentId: v.string(),
+        attempt: v.optional(v.number()),
+    },
+    handler: async (ctx, { creativeId, stripePaymentIntentId, attempt = 0 }) => {
         const debts = await ctx.runQuery(
             internal.lib.internalMuts.cancellationRefunds.getOpenDebts,
             { creativeId },
@@ -153,13 +159,47 @@ export const collectDebtsFromPayment = internalAction({
         );
         const charge = intent.latest_charge as Stripe.Charge | null;
         const transfer = charge?.transfer as Stripe.Transfer | null;
-        if (!transfer) return;
+
+        // Stripe may not have made the transfer yet: look again shortly
+        if (!transfer) {
+            const delay = TRANSFER_WAIT_DELAYS_MS[attempt];
+            if (delay !== undefined) {
+                await ctx.scheduler.runAfter(
+                    delay,
+                    internal.lib.stripe.refundActions.collectDebtsFromPayment,
+                    {
+                        creativeId,
+                        stripePaymentIntentId,
+                        attempt: attempt + 1,
+                    },
+                );
+                return;
+            }
+            for (const debt of debts) {
+                await ctx.runMutation(
+                    internal.lib.internalMuts.cancellationRefunds
+                        .recordDebtAttempt,
+                    {
+                        debtId: debt._id,
+                        source: "NEW_PAYMENT",
+                        error: "Stripe never made a transfer for the payment.",
+                    },
+                );
+            }
+            return;
+        }
 
         let available = transfer.amount - transfer.amount_reversed;
 
         for (const debt of debts) {
             if (available <= 0) break;
-            const amount = Math.min(debt.remaining, available);
+            const remaining = await ctx.runMutation(
+                internal.lib.internalMuts.cancellationRefunds.claimDebt,
+                { debtId: debt._id },
+            );
+            if (remaining === null) continue;
+
+            const amount = Math.min(remaining, available);
             try {
                 const reversal = await stripe.transfers.createReversal(
                     transfer.id,
@@ -176,6 +216,7 @@ export const collectDebtsFromPayment = internalAction({
                         amount,
                         stripeReversalId: reversal.id,
                         fromPaymentIntentId: stripePaymentIntentId,
+                        source: "NEW_PAYMENT",
                     },
                 );
                 available -= amount;
@@ -184,7 +225,11 @@ export const collectDebtsFromPayment = internalAction({
                 await ctx.runMutation(
                     internal.lib.internalMuts.cancellationRefunds
                         .recordDebtAttempt,
-                    { debtId: debt._id, error: errorText(e) },
+                    {
+                        debtId: debt._id,
+                        source: "NEW_PAYMENT",
+                        error: errorText(e),
+                    },
                 );
             }
         }
@@ -193,11 +238,15 @@ export const collectDebtsFromPayment = internalAction({
 
 /**
  * Takes what a creative owes out of their recent payments, without waiting for
- * a new one. Started by an admin. Whatever Stripe says is kept on the debt.
+ * a new one: when their balance becomes available, or when an admin asks.
  */
 export const collectDebtNow = internalAction({
-    args: { creativeId: v.string() },
-    handler: async (ctx, { creativeId }) => {
+    args: {
+        creativeId: v.string(),
+        source: DebtCollectionSourceUnion,
+        by: v.optional(v.string()),
+    },
+    handler: async (ctx, { creativeId, source, by }) => {
         const [debts, transactions] = await Promise.all([
             ctx.runQuery(
                 internal.lib.internalMuts.cancellationRefunds.getOpenDebts,
@@ -214,7 +263,13 @@ export const collectDebtNow = internalAction({
         const minute = Math.floor(Date.now() / 60_000);
 
         for (const debt of debts) {
-            let remaining = debt.remaining;
+            const owed = await ctx.runMutation(
+                internal.lib.internalMuts.cancellationRefunds.claimDebt,
+                { debtId: debt._id },
+            );
+            if (owed === null) continue;
+
+            let remaining = owed;
             let problem =
                 "No recent payment has money left that can be taken back.";
 
@@ -253,6 +308,8 @@ export const collectDebtNow = internalAction({
                             amount,
                             stripeReversalId: reversal.id,
                             fromPaymentIntentId: t.stripePaymentIntentId,
+                            source,
+                            by,
                         },
                     );
                     remaining -= amount;
@@ -267,7 +324,7 @@ export const collectDebtNow = internalAction({
                 await ctx.runMutation(
                     internal.lib.internalMuts.cancellationRefunds
                         .recordDebtAttempt,
-                    { debtId: debt._id, error: problem },
+                    { debtId: debt._id, source, by, error: problem },
                 );
             }
         }

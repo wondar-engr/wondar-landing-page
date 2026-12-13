@@ -94,3 +94,10 @@ export const PayoutMethodUnion = v.union(
     v.literal("INSTANT"),
     v.literal("MANUAL"),
 );
+
+/** What started a try at collecting a creative's debt. */
+export const DebtCollectionSourceUnion = v.union(
+    v.literal("NEW_PAYMENT"),
+    v.literal("BALANCE_AVAILABLE"),
+    v.literal("ADMIN"),
+);

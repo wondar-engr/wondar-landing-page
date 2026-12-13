@@ -1,3 +1,4 @@
+import { DebtCollectionSourceUnion } from "./validators/unions/payments";
 import { PlaceValidator } from "./validators/place";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
@@ -703,12 +704,27 @@ const schema = defineSchema({
                 stripeReversalId: v.string(),
                 // The payment the money was held back from
                 fromPaymentIntentId: v.optional(v.string()),
+                source: v.optional(DebtCollectionSourceUnion),
+                by: v.optional(v.string()), // the admin, when one started it
             }),
         ),
         writeOffNote: v.optional(v.string()),
         // The last try at taking it, and why it failed
         lastAttemptAt: v.optional(v.number()),
         lastAttemptError: v.optional(v.string()),
+        // Tries that took nothing, newest last
+        failedAttempts: v.optional(
+            v.array(
+                v.object({
+                    at: v.number(),
+                    source: DebtCollectionSourceUnion,
+                    by: v.optional(v.string()),
+                    error: v.string(),
+                }),
+            ),
+        ),
+        // Set while a collection is working on it, so two can't both take
+        collectingUntil: v.optional(v.number()),
         // When the creative was warned that unpaid debt disables the account
         warnedAt: v.optional(v.number()),
         updatedAt: v.number(),

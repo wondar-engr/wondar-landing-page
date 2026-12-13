@@ -906,7 +906,7 @@ export const handleTransferReversed = internalMutation({
                 0,
                 internal.lib.appActions.notifications.sendTelegramNotification,
                 {
-                    text: `⚠️ Transfer reversed\nBooking: ${booking._id}\nAmount reversed: $${args.amountReversed / 100}`,
+                    text: `${args.forDebt ? "💳 Debt collected" : "⚠️ Transfer reversed"}\nBooking: ${booking._id}\nAmount reversed: $${args.amountReversed / 100}`,
                     category: "PAYMENTS",
                 },
             );

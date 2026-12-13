@@ -287,6 +287,12 @@ export async function handleBalanceAvailable(
     console.log(
         `[Stripe] Balance updated for ${stripeAccountId}: available=${availableBalance} pending=${pendingBalance}`,
     );
+
+    // Money has cleared: a good time to take anything they owe
+    await ctx.runMutation(
+        internal.lib.internalMuts.cancellationRefunds.collectForAccount,
+        { stripeAccountId },
+    );
 }
 
 export async function syncAccountBalance(

@@ -172,6 +172,7 @@ import type * as twilio from "../twilio.js";
 import type * as unions from "../unions.js";
 import type * as utils_access from "../utils/access.js";
 import type * as utils_constants_bigTen from "../utils/constants/bigTen.js";
+import type * as utils_constants_debtCollection from "../utils/constants/debtCollection.js";
 import type * as utils_constants_debts from "../utils/constants/debts.js";
 import type * as utils_constants_fuel from "../utils/constants/fuel.js";
 import type * as utils_constants_reschedule from "../utils/constants/reschedule.js";
@@ -423,6 +424,7 @@ declare const fullApi: ApiFromModules<{
   unions: typeof unions;
   "utils/access": typeof utils_access;
   "utils/constants/bigTen": typeof utils_constants_bigTen;
+  "utils/constants/debtCollection": typeof utils_constants_debtCollection;
   "utils/constants/debts": typeof utils_constants_debts;
   "utils/constants/fuel": typeof utils_constants_fuel;
   "utils/constants/reschedule": typeof utils_constants_reschedule;

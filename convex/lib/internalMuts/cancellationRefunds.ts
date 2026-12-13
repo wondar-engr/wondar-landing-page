@@ -4,6 +4,13 @@ import { internalMutation, internalQuery } from "../../_generated/server";
 import { paidCharges } from "../../utils/helpers/cancellationRefund";
 import { alertAdmins } from "../../utils/helpers/adminAlerts";
 import { liftDebtSuspensionIfClear } from "../../utils/helpers/suspensions";
+import { formatCents } from "../../utils/helpers/bookings";
+import { sendNotification } from "../notifications";
+import { DebtCollectionSourceUnion } from "../../validators/unions/payments";
+import {
+    DEBT_ATTEMPTS_KEPT,
+    DEBT_CLAIM_MS,
+} from "../../utils/constants/debtCollection";
 
 export const getCancellationRefundData = internalQuery({
     args: { bookingId: v.id("bookings") },
@@ -103,10 +110,19 @@ export const applyDebtCollection = internalMutation({
         amount: v.number(),
         stripeReversalId: v.string(),
         fromPaymentIntentId: v.optional(v.string()),
+        source: v.optional(DebtCollectionSourceUnion),
+        by: v.optional(v.string()),
     },
     handler: async (
         ctx,
-        { debtId, amount, stripeReversalId, fromPaymentIntentId },
+        {
+            debtId,
+            amount,
+            stripeReversalId,
+            fromPaymentIntentId,
+            source,
+            by,
+        },
     ) => {
         const debt = await ctx.db.get(debtId);
         if (!debt) return;
@@ -122,6 +138,7 @@ export const applyDebtCollection = internalMutation({
             status: remaining === 0 ? "SETTLED" : debt.status,
             lastAttemptAt: Date.now(),
             lastAttemptError: undefined,
+            collectingUntil: undefined,
             collections: [
                 ...debt.collections,
                 {
@@ -129,9 +146,18 @@ export const applyDebtCollection = internalMutation({
                     at: Date.now(),
                     stripeReversalId,
                     fromPaymentIntentId,
+                    source,
+                    by,
                 },
             ],
             updatedAt: Date.now(),
+        });
+        const booking = await ctx.db.get(debt.bookingId);
+        await sendNotification(ctx, {
+            userId: debt.creativeId,
+            title: "Amount you owed collected",
+            body: `${formatCents(amount)} was taken from your earnings for booking #${booking?.orderNo ?? ""}. ${remaining > 0 ? `${formatCents(remaining)} is still owed.` : "You owe nothing on it now."}`,
+            type: "GENERAL",
         });
         if (remaining === 0) {
             await liftDebtSuspensionIfClear(ctx, debt.creativeId);
@@ -139,15 +165,72 @@ export const applyDebtCollection = internalMutation({
     },
 });
 
+/**
+ * Takes a debt for one collection to work on. Returns what is still owed, or
+ * null when it is closed or another collection has it.
+ */
+export const claimDebt = internalMutation({
+    args: { debtId: v.id("creativeDebts") },
+    handler: async (ctx, { debtId }) => {
+        const debt = await ctx.db.get(debtId);
+        if (!debt || debt.status !== "OPEN" || debt.remaining <= 0) return null;
+        if ((debt.collectingUntil ?? 0) > Date.now()) return null;
+
+        await ctx.db.patch(debtId, {
+            collectingUntil: Date.now() + DEBT_CLAIM_MS,
+        });
+        return debt.remaining;
+    },
+});
+
 export const recordDebtAttempt = internalMutation({
-    args: { debtId: v.id("creativeDebts"), error: v.string() },
-    handler: async (ctx, { debtId, error }) => {
+    args: {
+        debtId: v.id("creativeDebts"),
+        error: v.string(),
+        source: DebtCollectionSourceUnion,
+        by: v.optional(v.string()),
+    },
+    handler: async (ctx, { debtId, error, source, by }) => {
         const debt = await ctx.db.get(debtId);
         if (!debt) return;
+
+        const attempt = { at: Date.now(), source, by, error };
         await ctx.db.patch(debtId, {
-            lastAttemptAt: Date.now(),
+            lastAttemptAt: attempt.at,
             lastAttemptError: error,
+            failedAttempts: [...(debt.failedAttempts ?? []), attempt].slice(
+                -DEBT_ATTEMPTS_KEPT,
+            ),
+            collectingUntil: undefined,
         });
+    },
+});
+
+/** Runs a collection when a creative with a debt has new money to take. */
+export const collectForAccount = internalMutation({
+    args: { stripeAccountId: v.string() },
+    handler: async (ctx, { stripeAccountId }) => {
+        const account = await ctx.db
+            .query("stripeAccounts")
+            .withIndex("by_stripeAccountId", q =>
+                q.eq("stripeAccountId", stripeAccountId),
+            )
+            .first();
+        if (!account) return;
+
+        const debt = await ctx.db
+            .query("creativeDebts")
+            .withIndex("by_creative_status", q =>
+                q.eq("creativeId", account.userId).eq("status", "OPEN"),
+            )
+            .first();
+        if (!debt) return;
+
+        await ctx.scheduler.runAfter(
+            0,
+            internal.lib.stripe.refundActions.collectDebtNow,
+            { creativeId: account.userId, source: "BALANCE_AVAILABLE" },
+        );
     },
 });
 

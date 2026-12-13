@@ -18,6 +18,18 @@ async function personOf(ctx: QueryCtx, userId: string) {
     };
 }
 
+async function orderOfPayment(ctx: QueryCtx, paymentIntentId?: string) {
+    if (!paymentIntentId) return undefined;
+    const transaction = await ctx.db
+        .query("transactions")
+        .withIndex("by_stripePaymentIntentId", q =>
+            q.eq("stripePaymentIntentId", paymentIntentId),
+        )
+        .first();
+    if (!transaction) return undefined;
+    return (await ctx.db.get(transaction.bookingId))?.orderNo;
+}
+
 export const listDebts = query({
     args: {},
     handler: async ctx => {
@@ -30,7 +42,47 @@ export const listDebts = query({
                     personOf(ctx, d.creativeId),
                     ctx.db.get(d.bookingId),
                 ]);
+
+                // Everything that happened to it, oldest first
+                const collected = await Promise.all(
+                    d.collections.map(async c => ({
+                        kind: "COLLECTED" as const,
+                        at: c.at,
+                        amount: c.amount,
+                        source: c.source,
+                        by: c.by,
+                        orderNo: await orderOfPayment(
+                            ctx,
+                            c.fromPaymentIntentId,
+                        ),
+                        reference: c.stripeReversalId,
+                    })),
+                );
+                const failed = (d.failedAttempts ?? []).map(a => ({
+                    kind: "FAILED" as const,
+                    ...a,
+                }));
+                const history = [
+                    {
+                        kind: "OPENED" as const,
+                        at: d._creationTime,
+                        amount: d.amount,
+                    },
+                    ...collected,
+                    ...failed,
+                    ...(d.status === "WRITTEN_OFF"
+                        ? [
+                              {
+                                  kind: "WRITTEN_OFF" as const,
+                                  at: d.updatedAt,
+                                  note: d.writeOffNote,
+                              },
+                          ]
+                        : []),
+                ].sort((a, b) => a.at - b.at);
+
                 return {
+                    history,
                     debtId: d._id,
                     creative: creative.name,
                     profileId: creative.profileId,
@@ -44,7 +96,6 @@ export const listDebts = query({
                         Math.floor((Date.now() - d._creationTime) / DAY_MS),
                     lastAttemptAt: d.lastAttemptAt,
                     lastAttemptError: d.lastAttemptError,
-                    writeOffNote: d.writeOffNote,
                 };
             }),
         );
@@ -116,14 +167,14 @@ export const listRefunds = query({
 export const collectNow = mutation({
     args: { debtId: v.id("creativeDebts") },
     handler: async (ctx, { debtId }) => {
-        await requireAccessProfile(ctx, "payments");
+        const admin = await requireAccessProfile(ctx, "payments");
         const debt = await ctx.db.get(debtId);
         if (!debt || debt.status !== "OPEN") return;
 
         await ctx.scheduler.runAfter(
             0,
             internal.lib.stripe.refundActions.collectDebtNow,
-            { creativeId: debt.creativeId },
+            { creativeId: debt.creativeId, source: "ADMIN", by: admin.email },
         );
     },
 });
