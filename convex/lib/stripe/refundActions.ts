@@ -164,6 +164,7 @@ export const collectDebtsFromPayment = internalAction({
                         debtId: debt._id,
                         amount,
                         stripeReversalId: reversal.id,
+                        fromPaymentIntentId: stripePaymentIntentId,
                     },
                 );
                 available -= amount;

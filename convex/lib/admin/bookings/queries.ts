@@ -3,6 +3,7 @@ import { query } from "../../../_generated/server";
 import { BookingStatusUnion } from "@convex/unions";
 import { enrichBooking } from "@convex/utils/helpers/bookings";
 import { requireAdminProfile } from "@convex/utils/helpers/auth";
+import { getBookingMoney } from "@convex/utils/helpers/bookingMoney";
 
 export const getAllBookings = query({
   args: {
@@ -59,7 +60,9 @@ export const getBookingById = query({
       .withIndex("by_bookingId", (q) => q.eq("bookingId", args.bookingId))
       .collect();
 
-    return { ...enriched, disputeRecord: dispute ?? null, refunds };
+    const money = await getBookingMoney(ctx, booking);
+
+    return { ...enriched, disputeRecord: dispute ?? null, refunds, money };
   },
 });
 

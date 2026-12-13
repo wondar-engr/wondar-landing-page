@@ -13,6 +13,7 @@ import { internal } from "@convex/_generated/api";
 import { checkAndFlagCancellations } from "@convex/utils/helpers/cancellations";
 import { throwAppError } from "@convex/utils/helpers/error";
 import { getTravelCost } from "../../../utils/helpers/travel";
+import { getConfigNumber } from "../../../utils/helpers/config";
 import {
     resolveBookingLocation,
     visibleLocation,
@@ -31,15 +32,6 @@ async function generateOrderNo(ctx: QueryCtx): Promise<string> {
     return `WND-${nextNum}`;
 }
 
-async function getConfigNumber(ctx: QueryCtx, key: string, fallback: number) {
-    const row = await ctx.db
-        .query("systemConfig")
-        .withIndex("by_key", q => q.eq("key", key))
-        .unique();
-
-    const n = Number(row?.value);
-    return Number.isFinite(n) ? n : fallback;
-}
 
 // ==========================================
 // CREATE BOOKING

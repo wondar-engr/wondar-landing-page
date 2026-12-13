@@ -701,6 +701,8 @@ const schema = defineSchema({
                 amount: v.number(),
                 at: v.number(),
                 stripeReversalId: v.string(),
+                // The payment the money was held back from
+                fromPaymentIntentId: v.optional(v.string()),
             }),
         ),
         writeOffNote: v.optional(v.string()),

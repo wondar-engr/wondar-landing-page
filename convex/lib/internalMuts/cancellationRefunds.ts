@@ -96,8 +96,12 @@ export const applyDebtCollection = internalMutation({
         debtId: v.id("creativeDebts"),
         amount: v.number(),
         stripeReversalId: v.string(),
+        fromPaymentIntentId: v.optional(v.string()),
     },
-    handler: async (ctx, { debtId, amount, stripeReversalId }) => {
+    handler: async (
+        ctx,
+        { debtId, amount, stripeReversalId, fromPaymentIntentId },
+    ) => {
         const debt = await ctx.db.get(debtId);
         if (!debt) return;
         // The same reversal reported twice counts once
@@ -112,7 +116,12 @@ export const applyDebtCollection = internalMutation({
             status: remaining === 0 ? "SETTLED" : debt.status,
             collections: [
                 ...debt.collections,
-                { amount, at: Date.now(), stripeReversalId },
+                {
+                    amount,
+                    at: Date.now(),
+                    stripeReversalId,
+                    fromPaymentIntentId,
+                },
             ],
             updatedAt: Date.now(),
         });

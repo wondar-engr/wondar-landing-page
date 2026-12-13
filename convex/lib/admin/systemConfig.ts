@@ -1,8 +1,10 @@
 import { mutation, query } from "../../_generated/server";
 import { SystemConfigCategoryUnion } from "../../unions";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { requireAccessProfile } from "../../utils/helpers/auth";
 import { validateRefundTiers } from "../../utils/refundPolicy";
+import { FEE_SETTING_KEYS, validateFeeSettings } from "../../utils/feeSettings";
+import { getConfigNumber } from "../../utils/helpers/config";
 
 /**
  * Get a single config value by key
@@ -95,7 +97,20 @@ export const updateConfig = mutation({
 
     if (args.key === "cancellation_policy") {
       const problem = validateRefundTiers(args.value);
-      if (problem) throw new Error(problem);
+      if (problem) throw new ConvexError(problem);
+    }
+
+    if ((FEE_SETTING_KEYS as readonly string[]).includes(args.key)) {
+      const read = async (key: string, fallback: number) =>
+        key === args.key
+          ? Number(args.value)
+          : await getConfigNumber(ctx, key, fallback);
+      const problem = validateFeeSettings({
+        creativePercent: await read("platform_fee_percent_creative", 15),
+        minBookingPercent: await read("booking_fee_percent_min", 20),
+        maxBookingPercent: await read("booking_fee_percent_max", 50),
+      });
+      if (problem) throw new ConvexError(problem);
     }
 
     await ctx.db.patch(config._id, {

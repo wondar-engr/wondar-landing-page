@@ -3,6 +3,7 @@ import { Id } from "../../../../_generated/dataModel";
 import { Doc } from "../../../../_generated/dataModel";
 import { bookingStartToUtcMs, getTimezoneOffsetMs } from "../../../../utils/time";
 import { quoteBookingLocation } from "../../../../utils/helpers/quoteTravel";
+import { quoteBookingFees } from "../../../../utils/helpers/bookingFees";
 
 export async function createServiceAndBookingFromQuote(
     ctx: MutationCtx,
@@ -55,8 +56,8 @@ export async function createServiceAndBookingFromQuote(
 
     const location = quoteBookingLocation(quote, creativeProfile);
     const travelFee = quote.travelFee ?? 0;
-    const clientFee =
-        Math.round(quote.budget * 0.05) + (quote.travelCardFee ?? 0);
+    const fees = await quoteBookingFees(ctx, quote.budget);
+    const clientFee = fees.clientFee + (quote.travelCardFee ?? 0);
 
     const serviceId = await ctx.db.insert("services", {
         travelOption:
@@ -67,7 +68,7 @@ export async function createServiceAndBookingFromQuote(
         categoryId: defaultCategoryId,
         paymentSystem: "FLAT",
         serviceFee: quote.budget,
-        bookingFee: Math.round(quote.budget * 0.3),
+        bookingFee: fees.bookingFee,
         banners: [],
         tags: ["custom-quote"],
         // All seven days, so the creative can switch others on later
@@ -106,19 +107,18 @@ export async function createServiceAndBookingFromQuote(
         clientTimezone,
         currency: "usd",
         serviceFee: quote.budget,
-        bookingFee: Math.round(quote.budget * 0.3),
+        bookingFee: fees.bookingFee,
         tax: 0,
         proposedTotal: quote.budget,
-        platformClientFeePercent: 5,
-        platformCreativeFeePercent: 15,
+        platformClientFeePercent: fees.clientPercent,
+        platformCreativeFeePercent: fees.creativePercent,
         platformClientFeeAmount: clientFee,
-        platformCreativeFeeAmount: Math.round(quote.budget * 0.15),
-        upfrontChargeAmount:
-            Math.round(quote.budget * 0.3) + clientFee + travelFee,
+        platformCreativeFeeAmount: fees.creativeFee,
+        upfrontChargeAmount: fees.bookingFee + clientFee + travelFee,
         travelFee: quote.travelFee,
         travelMiles: quote.travelMiles,
         location,
-        remainingDueAmount: quote.budget - Math.round(quote.budget * 0.3),
+        remainingDueAmount: quote.budget - fees.bookingFee,
         paymentPhase: "NONE",
         note: `From accepted quote: ${quote.title}`,
         jobCompletionDocs: [],
