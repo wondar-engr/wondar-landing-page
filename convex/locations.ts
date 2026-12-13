@@ -136,11 +136,12 @@ export const getPlaceDetails = action({
 
             const streetNumber = getComponent(["street_number"]);
             const route = getComponent(["route"]);
-            const city = getComponent([
-                "locality",
-                "sublocality",
-                "administrative_area_level_2",
-            ]);
+            // Asked for one at a time: Google lists the neighbourhood before
+            // the town, and the town is the one to show as the city
+            const city =
+                getComponent(["locality"]) ||
+                getComponent(["sublocality"]) ||
+                getComponent(["administrative_area_level_2"]);
             const state = getComponentShort(["administrative_area_level_1"]);
             const zipCode = getComponent(["postal_code"]);
 

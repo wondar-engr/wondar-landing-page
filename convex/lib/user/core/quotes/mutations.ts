@@ -5,6 +5,9 @@ import { getAuthUserId } from "../../../../auth";
 import { sendNotification } from "../../../notifications";
 import { createServiceAndBookingFromQuote } from "./helpers";
 import { QUOTE_RESPONSE_WINDOW_MS } from "./constants";
+import { BookingLocationModeUnion } from "../../../../unions";
+import { PlaceValidator } from "../../../../validators/place";
+import { priceQuoteTravel } from "../../../../utils/helpers/quoteTravel";
 
 export const saveDraft = mutation({
     args: {
@@ -18,12 +21,22 @@ export const saveDraft = mutation({
         timezone: v.optional(v.string()),
         details: v.string(),
         mediaUrls: v.optional(v.array(v.string())),
+        locationMode: v.optional(BookingLocationModeUnion),
+        clientLocation: v.optional(PlaceValidator),
     },
     handler: async (ctx, args) => {
         const clientId = await getAuthUserId(ctx);
         if (!clientId) throw new Error("Not authenticated");
 
-        const { quoteId, ...fields } = args;
+        const { quoteId, ...given } = args;
+        // An address only belongs on a quote where the creative travels
+        const fields = {
+            ...given,
+            clientLocation:
+                given.locationMode === "AT_CLIENT"
+                    ? given.clientLocation
+                    : undefined,
+        };
 
         if (quoteId) {
             const existing = await ctx.db.get(quoteId);
@@ -77,7 +90,13 @@ export const sendQuote = mutation({
             throw new Error("Quote has already been sent");
         }
 
+        const travel = await priceQuoteTravel(ctx, quote);
+        const travelText = travel.travelFee
+            ? ` + $${(travel.travelFee / 100).toFixed(2)} travel`
+            : "";
+
         await ctx.db.patch(args.quoteId, {
+            ...travel,
             status: "PENDING",
             awaitingRole: "CREATIVE",
             respondBy: Date.now() + QUOTE_RESPONSE_WINDOW_MS,
@@ -88,7 +107,7 @@ export const sendQuote = mutation({
         await sendNotification(ctx, {
             userId: quote.creativeId,
             title: "New Quote Request",
-            body: `${quote.title} — $${(quote.budget / 100).toFixed(2)}`,
+            body: `${quote.title} — $${(quote.budget / 100).toFixed(2)}${travelText}`,
             type: "GENERAL",
             meta: { screen: "quote_detail", id: args.quoteId },
             metaUser: clientId,
@@ -105,7 +124,7 @@ export const sendQuote = mutation({
                     `👤 Client:    ${clientId}`,
                     `🎨 Creative:  ${quote.creativeId}`,
                     `📌 Title:     ${quote.title}`,
-                    `💰 Budget:    $${(quote.budget / 100).toFixed(2)}`,
+                    `💰 Budget:    $${(quote.budget / 100).toFixed(2)}${travelText}`,
                     `📅 Date:      ${quote.proposedDate}`,
                     `⏰ Deadline:  48 hours to respond`,
                 ].join("\n"),

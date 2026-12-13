@@ -211,6 +211,7 @@ import type * as utils_helpers_creative from "../utils/helpers/creative.js";
 import type * as utils_helpers_error from "../utils/helpers/error.js";
 import type * as utils_helpers_incomingBalance from "../utils/helpers/incomingBalance.js";
 import type * as utils_helpers_profile from "../utils/helpers/profile.js";
+import type * as utils_helpers_quoteTravel from "../utils/helpers/quoteTravel.js";
 import type * as utils_helpers_reschedules from "../utils/helpers/reschedules.js";
 import type * as utils_helpers_strikes from "../utils/helpers/strikes.js";
 import type * as utils_helpers_stripe from "../utils/helpers/stripe.js";
@@ -450,6 +451,7 @@ declare const fullApi: ApiFromModules<{
   "utils/helpers/error": typeof utils_helpers_error;
   "utils/helpers/incomingBalance": typeof utils_helpers_incomingBalance;
   "utils/helpers/profile": typeof utils_helpers_profile;
+  "utils/helpers/quoteTravel": typeof utils_helpers_quoteTravel;
   "utils/helpers/reschedules": typeof utils_helpers_reschedules;
   "utils/helpers/strikes": typeof utils_helpers_strikes;
   "utils/helpers/stripe": typeof utils_helpers_stripe;

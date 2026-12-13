@@ -1,3 +1,4 @@
+import { PlaceValidator } from "./validators/place";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
@@ -1164,6 +1165,13 @@ const schema = defineSchema({
         timezone: v.optional(v.string()),
         details: v.string(),
         mediaUrls: v.optional(v.array(v.string())),
+        // Where it happens. Missing on quotes made before this existed.
+        locationMode: v.optional(BookingLocationModeUnion),
+        clientLocation: v.optional(PlaceValidator),
+        // Priced when the quote is sent, so both sides agree the same figures
+        travelFee: v.optional(v.number()),
+        travelCardFee: v.optional(v.number()),
+        travelMiles: v.optional(v.number()),
         status: QuoteStatusUnion,
         awaitingRole: v.optional(QuoteAwaitingRoleUnion),
         declineReason: v.optional(v.string()),

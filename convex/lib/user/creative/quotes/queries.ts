@@ -1,6 +1,7 @@
 import { query } from "../../../../_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId } from "../../../../auth";
+import { quoteForCreative } from "../../../../utils/helpers/quoteTravel";
 
 export const listIncomingQuotes = query({
     handler: async ctx => {
@@ -21,7 +22,7 @@ export const listIncomingQuotes = query({
                     .first();
 
                 return {
-                    ...quote,
+                    ...quoteForCreative(quote),
                     clientName: clientProfile
                         ? `${clientProfile.firstName ?? ""} ${clientProfile.lastName ?? ""}`.trim()
                         : "Unknown Client",
@@ -80,6 +81,6 @@ export const getIncomingQuoteDetail = query({
                   email: clientProfile.email,
               }
             : null;
-        return { quote, offers, client };
+        return { quote: quoteForCreative(quote), offers, client };
     },
 });

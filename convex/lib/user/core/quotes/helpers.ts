@@ -2,6 +2,7 @@ import { MutationCtx } from "../../../../_generated/server";
 import { Id } from "../../../../_generated/dataModel";
 import { Doc } from "../../../../_generated/dataModel";
 import { bookingStartToUtcMs, getTimezoneOffsetMs } from "../../../../utils/time";
+import { quoteBookingLocation } from "../../../../utils/helpers/quoteTravel";
 
 export async function createServiceAndBookingFromQuote(
     ctx: MutationCtx,
@@ -52,7 +53,14 @@ export async function createServiceAndBookingFromQuote(
     const endMinutes = startMinutes + duration;
     const dayOfWeek = new Date(dateBooked).getUTCDay();
 
+    const location = quoteBookingLocation(quote, creativeProfile);
+    const travelFee = quote.travelFee ?? 0;
+    const clientFee =
+        Math.round(quote.budget * 0.05) + (quote.travelCardFee ?? 0);
+
     const serviceId = await ctx.db.insert("services", {
+        travelOption:
+            location?.mode === "AT_CLIENT" ? "CREATIVE_TRAVELS" : "NO_TRAVEL",
         userId: quote.creativeId,
         name: quote.title,
         description: quote.details,
@@ -103,10 +111,13 @@ export async function createServiceAndBookingFromQuote(
         proposedTotal: quote.budget,
         platformClientFeePercent: 5,
         platformCreativeFeePercent: 15,
-        platformClientFeeAmount: Math.round(quote.budget * 0.05),
+        platformClientFeeAmount: clientFee,
         platformCreativeFeeAmount: Math.round(quote.budget * 0.15),
         upfrontChargeAmount:
-            Math.round(quote.budget * 0.3) + Math.round(quote.budget * 0.05),
+            Math.round(quote.budget * 0.3) + clientFee + travelFee,
+        travelFee: quote.travelFee,
+        travelMiles: quote.travelMiles,
+        location,
         remainingDueAmount: quote.budget - Math.round(quote.budget * 0.3),
         paymentPhase: "NONE",
         note: `From accepted quote: ${quote.title}`,

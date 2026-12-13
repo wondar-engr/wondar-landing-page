@@ -1,6 +1,10 @@
 import { query } from "../../../../_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId } from "../../../../auth";
+import {
+    creativeTravels,
+    quoteForCreative,
+} from "../../../../utils/helpers/quoteTravel";
 
 export const listMyQuotes = query({
     args: {
@@ -80,6 +84,20 @@ export const getQuoteDetail = query({
               }
             : null;
 
-        return { quote, offers, creative };
+        return {
+            quote:
+                userId === quote.creativeId ? quoteForCreative(quote) : quote,
+            offers,
+            creative,
+        };
     },
+});
+
+/** What a client can choose on a quote to this creative. */
+export const getQuoteTravelOption = query({
+    args: { creativeId: v.string() },
+    handler: async (ctx, { creativeId }) =>
+        (await creativeTravels(ctx, creativeId))
+            ? ("BOTH" as const)
+            : ("NO_TRAVEL" as const),
 });
