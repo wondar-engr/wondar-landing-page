@@ -53,7 +53,7 @@ export default function TermsPage() {
                             Terms of Service
                         </h1>
                         <p className="text-slate/60">
-                            Last updated: April 18, 2026
+                            Last updated: December 19, 2026
                         </p>
                     </motion.div>
 
@@ -102,7 +102,9 @@ export default function TermsPage() {
                                     Welcome to Wondar. These Terms of Service
                                     (&quot;Terms&quot;) govern your use of the
                                     Wondar mobile application and website
-                                    (collectively, the &quot;Platform&quot;). By
+                                    (collectively, the &quot;Platform&quot;),
+                                    operated by Wondar Inc., a Delaware
+                                    corporation based in the United States. By
                                     accessing or using Wondar, you agree to be
                                     bound by these Terms.
                                 </p>
@@ -160,8 +162,13 @@ export default function TermsPage() {
                                     </li>
                                     <li>
                                         Creatives are responsible for their own
-                                        business operations, including taxes and
-                                        compliance
+                                        business operations, licenses and income
+                                        taxes
+                                    </li>
+                                    <li>
+                                        Where the law requires it, Wondar
+                                        collects and remits sales tax on
+                                        bookings made through the Platform
                                     </li>
                                 </ul>
                             </section>
@@ -225,7 +232,7 @@ export default function TermsPage() {
                                         payouts
                                     </li>
                                     <li>
-                                        Be responsible for their own tax
+                                        Be responsible for their own income tax
                                         obligations
                                     </li>
                                 </ul>
@@ -253,6 +260,20 @@ export default function TermsPage() {
                                         details (location, time, requirements)
                                     </li>
                                     <li>
+                                        If you ask a Creative to travel to you,
+                                        you must enter the service address when
+                                        booking. Travel is limited to 50 miles
+                                        and to the Creative&apos;s own travel
+                                        radius
+                                    </li>
+                                    <li>
+                                        You may reschedule a booking a limited
+                                        number of times (shown in the app). The
+                                        Creative must accept the new time, and
+                                        rescheduling does not reset the refund
+                                        rules below
+                                    </li>
+                                    <li>
                                         You must be available at the scheduled
                                         time and location
                                     </li>
@@ -267,8 +288,10 @@ export default function TermsPage() {
                                 </h3>
                                 <ul className="list-disc list-inside text-slate/80 space-y-2 ml-4">
                                     <li>
-                                        Respond to booking requests within 24
-                                        hours (or they may auto-cancel)
+                                        Respond to booking requests promptly.
+                                        We send reminders, and a request that
+                                        is not answered within 48 hours is
+                                        cancelled automatically
                                     </li>
                                     <li>Honor all confirmed bookings</li>
                                     <li>
@@ -332,15 +355,24 @@ export default function TermsPage() {
                                         through Stripe
                                     </li>
                                     <li>
-                                        Prices displayed include the service fee
+                                        All prices are in US dollars. Before you
+                                        pay, the app shows a breakdown and a
+                                        grand total of everything you will be
+                                        charged
                                     </li>
                                     <li>
-                                        A non-refundable booking fee is charged
-                                        at the time of booking
+                                        Each booking is paid in two parts: a
+                                        booking fee, charged with the platform
+                                        fee and any travel fee once the Creative
+                                        confirms the booking, and the remaining
+                                        balance of the service fee, charged
+                                        later
                                     </li>
                                     <li>
-                                        The service fee is charged after the
-                                        Creative confirms the booking
+                                        The booking fee is part of the service
+                                        fee, not an extra charge. It is
+                                        refunded according to the Cancellation
+                                        Policy below
                                     </li>
                                 </ul>
 
@@ -350,8 +382,35 @@ export default function TermsPage() {
                                 <p className="text-slate/80 leading-relaxed mb-6">
                                     Wondar charges a platform fee to facilitate
                                     the marketplace and maintain the Platform.
-                                    Fee structures may be updated with
-                                    reasonable notice to users.
+                                    The fee shown to clients includes the cost
+                                    of card processing. Creatives also pay a
+                                    platform fee on their service fee, which is
+                                    deducted from their earnings. Fee
+                                    structures may be updated with reasonable
+                                    notice to users.
+                                </p>
+
+                                <h3 className="text-lg font-semibold text-slate mb-3">
+                                    Travel Fees
+                                </h3>
+                                <p className="text-slate/80 leading-relaxed mb-6">
+                                    When a Creative travels to the client, a
+                                    travel fee is calculated from the distance
+                                    to the service address and local fuel
+                                    prices, and is shown before you book. The
+                                    whole travel fee goes to the Creative.
+                                </p>
+
+                                <h3 className="text-lg font-semibold text-slate mb-3">
+                                    Sales Tax
+                                </h3>
+                                <p className="text-slate/80 leading-relaxed mb-6">
+                                    Where the law requires, sales tax is added
+                                    to your booking, shown separately in the
+                                    breakdown and included in the grand total.
+                                    Wondar collects it and pays it to the
+                                    appropriate tax authority. Tax is refunded
+                                    along with the amount it applied to.
                                 </p>
 
                                 <h3 className="text-lg font-semibold text-slate mb-3">
@@ -385,10 +444,10 @@ export default function TermsPage() {
                                                     Timeframe
                                                 </th>
                                                 <th className="text-left p-3 font-semibold text-slate border-b">
-                                                    Service Fee Refund
+                                                    Booking Fee Refund
                                                 </th>
                                                 <th className="text-left p-3 font-semibold text-slate border-b">
-                                                    Booking Fee
+                                                    Platform Fee
                                                 </th>
                                             </tr>
                                         </thead>
@@ -400,30 +459,30 @@ export default function TermsPage() {
                                                 <td className="p-3 text-green-600 font-medium border-b">
                                                     100% refund
                                                 </td>
-                                                <td className="p-3 text-red-600 border-b">
-                                                    Non-refundable
+                                                <td className="p-3 text-green-600 border-b">
+                                                    Refunded
                                                 </td>
                                             </tr>
                                             <tr>
                                                 <td className="p-3 text-slate/80 border-b">
-                                                    24-48 hours before service
+                                                    12-48 hours before service
                                                 </td>
                                                 <td className="p-3 text-amber-600 font-medium border-b">
                                                     50% refund
                                                 </td>
                                                 <td className="p-3 text-red-600 border-b">
-                                                    Non-refundable
+                                                    Not refunded
                                                 </td>
                                             </tr>
                                             <tr>
                                                 <td className="p-3 text-slate/80 border-b">
-                                                    Less than 24 hours
+                                                    Less than 12 hours
                                                 </td>
                                                 <td className="p-3 text-red-600 font-medium border-b">
                                                     No refund
                                                 </td>
                                                 <td className="p-3 text-red-600 border-b">
-                                                    Non-refundable
+                                                    Not refunded
                                                 </td>
                                             </tr>
                                         </tbody>
@@ -431,7 +490,14 @@ export default function TermsPage() {
                                 </div>
                                 <p className="text-sm text-slate/60 mb-6">
                                     Cancellation time is calculated from the
-                                    scheduled service start time.
+                                    scheduled service start time. The app
+                                    shows exactly what you would get back
+                                    before you confirm a cancellation. If you
+                                    have already paid the remaining balance, it
+                                    is always refunded in full, and travel fees
+                                    follow the same schedule as the booking
+                                    fee. Rescheduling does not reset these
+                                    refund rules.
                                 </p>
 
                                 <h3 className="text-lg font-semibold text-slate mb-3">
@@ -442,16 +508,44 @@ export default function TermsPage() {
                                         If a Creative cancels for any reason,
                                         the client receives a{" "}
                                         <strong>100% full refund</strong>{" "}
-                                        (including booking fee)
+                                        (including the booking fee and platform
+                                        fee)
                                     </li>
                                     <li>
-                                        Creatives should avoid cancellations as
-                                        it negatively affects their rating and
-                                        visibility
+                                        The Creative gives back what they
+                                        received for that booking. Creatives
+                                        are not charged a penalty fee; the
+                                        consequence is a strike
                                     </li>
                                     <li>
-                                        Repeated cancellations may result in
-                                        account suspension
+                                        Amounts a Creative must return that
+                                        their balance cannot cover become a
+                                        debt, collected from their later
+                                        payments and held back from
+                                        withdrawals. A debt left unpaid for 90
+                                        days may lead to the account being
+                                        disabled
+                                    </li>
+                                </ul>
+
+                                <h3 className="text-lg font-semibold text-slate mb-3">
+                                    Strikes and Suspension
+                                </h3>
+                                <ul className="list-disc list-inside text-slate/80 space-y-2 mb-6 ml-4">
+                                    <li>
+                                        A Creative receives 2 strikes for
+                                        cancelling within 48 hours of the
+                                        service, and 1 strike for cancelling
+                                        earlier
+                                    </li>
+                                    <li>
+                                        3 strikes within 90 days results in a
+                                        30-day suspension. A Creative may appeal
+                                        through support within 14 days
+                                    </li>
+                                    <li>
+                                        Clients who cancel 3 times within 3
+                                        months are flagged for review by Wondar
                                     </li>
                                 </ul>
 
@@ -461,13 +555,15 @@ export default function TermsPage() {
                                 <ul className="list-disc list-inside text-slate/80 space-y-2 ml-4">
                                     <li>
                                         <strong>Client no-show:</strong>{" "}
-                                        Creative keeps full payment; client
+                                        Creative keeps their payment; client
                                         receives no refund
                                     </li>
                                     <li>
                                         <strong>Creative no-show:</strong>{" "}
-                                        Client receives 100% full refund plus
-                                        potential compensation
+                                        The client reports it as a dispute. Once
+                                        Wondar confirms it, the client receives
+                                        a 100% full refund and the Creative
+                                        receives strikes
                                     </li>
                                 </ul>
                             </section>
@@ -500,7 +596,7 @@ export default function TermsPage() {
                                 </h3>
                                 <ul className="list-disc list-inside text-slate/80 space-y-2 mb-6 ml-4">
                                     <li>
-                                        Disputes must be raised within 24 hours
+                                        Disputes must be raised within 48 hours
                                         of service completion
                                     </li>
                                     <li>
@@ -809,10 +905,14 @@ export default function TermsPage() {
                                 </h2>
                                 <p className="text-slate/80 leading-relaxed">
                                     These Terms are governed by and construed in
-                                    accordance with the laws of Nigeria. Any
-                                    disputes arising from these Terms or your
-                                    use of the Platform shall be resolved in the
-                                    courts of Nigeria.
+                                    accordance with the laws of the State of
+                                    Georgia and applicable United States federal
+                                    law, without regard to conflict of law
+                                    principles. Any disputes arising from these
+                                    Terms or your use of the Platform shall be
+                                    resolved in the state or federal courts
+                                    located in Georgia, and you consent to their
+                                    jurisdiction.
                                 </p>
                             </section>
 
