@@ -25,6 +25,8 @@ export interface TrailAmounts {
     /** Stripe hasn't reported the fee, so this is its standard price */
     stripeFeeEstimated: boolean;
     creativeKeeps: number;
+    /** Sales tax the client was charged on this payment */
+    taxCollected: number;
     /** Sales tax Wondar holds from this payment to pay the state. Not profit. */
     taxHeld: number;
     wondarNet: number;

@@ -1,4 +1,5 @@
 import { formatCents } from "../utils/helpers/bookings";
+import { taxMessageLine } from "../utils/helpers/taxText";
 import { sendNotification } from "@convex/lib/notifications";
 import { internalMutation } from "../_generated/server";
 import { v } from "convex/values";
@@ -193,6 +194,8 @@ export const handlePaymentSucceeded = internalMutation({
             );
         }
 
+        const taxLine = await taxMessageLine(ctx, transaction);
+
         if (transaction.phase === "UPFRONT") {
             await ctx.db.patch(booking._id, {
                 paymentPhase: "UPFRONT_PAID",
@@ -225,7 +228,7 @@ export const handlePaymentSucceeded = internalMutation({
                 0,
                 internal.lib.appActions.notifications.sendTelegramNotification,
                 {
-                    text: `✅ Upfront payment received\nBooking: ${booking._id}\nAmount: $${args.amount / 100}`,
+                    text: `✅ Upfront payment received\nBooking: ${booking._id}\nAmount: $${args.amount / 100}${taxLine}`,
                     category: "PAYMENTS",
                 },
             );
@@ -255,7 +258,7 @@ export const handlePaymentSucceeded = internalMutation({
                 0,
                 internal.lib.appActions.notifications.sendTelegramNotification,
                 {
-                    text: `✅ Final payment received\nBooking: ${booking._id}\nAmount: $${args.amount / 100}`,
+                    text: `✅ Final payment received\nBooking: ${booking._id}\nAmount: $${args.amount / 100}${taxLine}`,
                     category: "PAYMENTS",
                 },
             );

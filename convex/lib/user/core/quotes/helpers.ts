@@ -5,6 +5,7 @@ import { Doc } from "../../../../_generated/dataModel";
 import { bookingStartToUtcMs, getTimezoneOffsetMs } from "../../../../utils/time";
 import { quoteBookingLocation } from "../../../../utils/helpers/quoteTravel";
 import { quoteBookingFees } from "../../../../utils/helpers/bookingFees";
+import { bookingPrice } from "../../../../utils/bookingPrice";
 
 export async function createServiceAndBookingFromQuote(
     ctx: MutationCtx,
@@ -93,6 +94,13 @@ export async function createServiceAndBookingFromQuote(
         sourceQuoteId: quote._id,
     });
 
+    const price = bookingPrice({
+        serviceFee: quote.budget,
+        bookingFee: fees.bookingFee,
+        platformFee: clientFee,
+        travelFee,
+    });
+
     const bookings = await ctx.db.query("bookings").collect();
     const orderNo = `WND-${bookings.length + 1001}`;
 
@@ -115,11 +123,11 @@ export async function createServiceAndBookingFromQuote(
         platformCreativeFeePercent: fees.creativePercent,
         platformClientFeeAmount: clientFee,
         platformCreativeFeeAmount: fees.creativeFee,
-        upfrontChargeAmount: fees.bookingFee + clientFee + travelFee,
+        upfrontChargeAmount: price.dueNowBeforeTax,
         travelFee: quote.travelFee,
         travelMiles: quote.travelMiles,
         location,
-        remainingDueAmount: quote.budget - fees.bookingFee,
+        remainingDueAmount: price.dueLaterBeforeTax,
         paymentPhase: "NONE",
         note: `From accepted quote: ${quote.title}`,
         jobCompletionDocs: [],

@@ -1,4 +1,4 @@
-import type { Doc } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { paymentTrail } from "../moneyTrail";
 
@@ -56,4 +56,28 @@ export async function getBookingMoney(
                 ),
             };
         });
+}
+
+/**
+ * The sales tax actually charged on each payment of a booking. A phase that
+ * hasn't been paid is null, so a screen knows to show an estimate instead.
+ */
+export async function getPaidTax(ctx: QueryCtx, bookingId: Id<"bookings">) {
+    const transactions = await ctx.db
+        .query("transactions")
+        .withIndex("by_bookingId", q => q.eq("bookingId", bookingId))
+        .collect();
+
+    const taxPaid = (phase: Doc<"transactions">["phase"]) => {
+        const payment = transactions.find(
+            t =>
+                t.phase === phase &&
+                (t.status === "SUCCEEDED" ||
+                    t.status === "PARTIALLY_REFUNDED" ||
+                    t.status === "REFUNDED"),
+        );
+        return payment ? (payment.taxAmount ?? 0) : null;
+    };
+
+    return { upfront: taxPaid("UPFRONT"), final: taxPaid("FINAL") };
 }

@@ -39,6 +39,7 @@ export function paymentTrail(
             stripeFee: 0,
             stripeFeeEstimated: false,
             creativeKeeps: payment.totalCharged,
+            taxCollected: 0,
             taxHeld: 0,
             wondarNet: 0,
         };
@@ -76,6 +77,7 @@ export function paymentTrail(
         stripeFee,
         stripeFeeEstimated,
         creativeKeeps: payment.creativeEarnings - takenBack - heldForDebt,
+        taxCollected: payment.taxAmount ?? 0,
         taxHeld,
         wondarNet:
             payment.totalCharged -

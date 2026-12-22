@@ -25,6 +25,8 @@ import {
 import { BookingLocationModeUnion } from "../../../validators/unions/bookings";
 import { PlaceValidator } from "../../../validators/place";
 import { queueCancellationRefund } from "../../../utils/helpers/cancellationRefund";
+import { getPaidTax } from "../../../utils/helpers/bookingMoney";
+import { bookingPrice } from "../../../utils/bookingPrice";
 
 // ==========================================
 // HELPERS
@@ -143,10 +145,15 @@ export const createBooking = mutation({
             (serviceFee * creativeFeePercent) / 100,
         );
 
-        // Paid after acceptance
-        const upfrontChargeAmount =
-            bookingFee + platformClientFeeAmount + travelFee;
-        const remainingDueAmount = Math.max(serviceFee - bookingFee, 0);
+        // What is paid after acceptance, and what is paid before the service
+        const price = bookingPrice({
+            serviceFee,
+            bookingFee,
+            platformFee: platformClientFeeAmount,
+            travelFee,
+        });
+        const upfrontChargeAmount = price.dueNowBeforeTax;
+        const remainingDueAmount = price.dueLaterBeforeTax;
 
         const orderNo = await generateOrderNo(ctx);
 
@@ -324,6 +331,7 @@ export const getBookingById = query({
 
         return {
             ...booking,
+            paidTax: await getPaidTax(ctx, bookingId),
             // The exact address is only shown once the booking is accepted
             location: visibleLocation(booking),
             service: service
