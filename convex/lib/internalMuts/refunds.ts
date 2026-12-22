@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation } from "../../_generated/server";
 import { RefundInitiatedByUnion, RefundReasonUnion } from "../../unions";
+import { noteTaxAdjustment } from "../../utils/helpers/taxAdjustments";
 import {
     reduceCreativeFeeProfit,
     reversePlatformProfits,
@@ -42,7 +43,19 @@ export const recordRefund = internalMutation({
             .first();
         if (!tx) throw new Error("Transaction not found for this refund");
 
-        const refundedTotal = (tx.refundedAmount ?? 0) + args.amount;
+        // Stripe's charge.refunded webhook also writes refundedAmount, as the
+        // charge's running total, and it can land before this runs. So the
+        // total is never "what is stored + this refund": that counts the
+        // refund twice when the webhook came first.
+        const earlier = await ctx.db
+            .query("refunds")
+            .withIndex("by_transactionId", q => q.eq("transactionId", tx._id))
+            .collect();
+        const earlierTotal = earlier.reduce((sum, r) => sum + r.amount, 0);
+        const refundedTotal = Math.min(
+            tx.totalCharged,
+            Math.max(tx.refundedAmount ?? 0, earlierTotal + args.amount),
+        );
         const isFull = refundedTotal >= tx.totalCharged;
         // What Wondar pays out of its own fee: the part of the refund the
         // creative isn't returning
@@ -77,6 +90,12 @@ export const recordRefund = internalMutation({
                 (tx.creativeReturned ?? 0) + args.creativeReturn,
             refundReason: args.reasonDetails ?? args.reason,
             refundedAt: now,
+        });
+
+        await noteTaxAdjustment(ctx, {
+            transaction: tx,
+            refundedTotal,
+            stripeRefundId: args.stripeRefundId,
         });
 
         if (isFull) {

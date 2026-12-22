@@ -6,6 +6,7 @@ import { internal } from "../../_generated/api";
 import { getStripe } from "./index";
 import { getOrCreateStripeCustomer } from "./customerHelpers"; // ← new
 import { throwAppError } from "@convex/utils/helpers/error";
+import { recordTax, taxForPayment } from "./paymentTax";
 
 export const createUpfrontPaymentIntent = action({
     args: { bookingId: v.id("bookings") },
@@ -49,11 +50,32 @@ export const createUpfrontPaymentIntent = action({
 
         const stripe = getStripe();
 
+        // Tax goes on top and stays with Wondar: the creative's transfer below
+        // is still worked out from the amount before tax
+        const platformFee = booking.platformClientFeeAmount;
+        const travelFee = booking.travelFee ?? 0;
+        const tax = await taxForPayment(ctx, stripe, booking, {
+            service: Math.max(amount - platformFee - travelFee, 0),
+            platformFee,
+            travelFee,
+        });
+        const taxAmount = tax?.calculation.taxAmount ?? 0;
+
         const intent = await stripe.paymentIntents.create({
-            amount,
+            amount: amount + taxAmount,
             currency: booking.currency || "usd",
             customer: stripeCustomerId,
             automatic_payment_methods: { enabled: true },
+            // Lets Stripe record the tax and reverse it on refunds
+            ...(tax && {
+                hooks: {
+                    inputs: {
+                        tax: {
+                            calculation: tax.calculation.stripeCalculationId,
+                        },
+                    },
+                },
+            }),
             transfer_data: {
                 destination: stripeAccount.stripeAccountId,
                 amount: creativeUpfrontPayout,
@@ -78,11 +100,14 @@ export const createUpfrontPaymentIntent = action({
                 currency: booking.currency || "usd",
                 phase: "UPFRONT",
                 sequence: 1,
-                totalCharged: amount,
+                totalCharged: amount + taxAmount,
+                taxAmount: tax ? taxAmount : undefined,
                 creativeEarnings: creativeUpfrontPayout,
                 platformEarnings: amount - creativeUpfrontPayout,
             },
         );
+
+        if (tax) await recordTax(ctx, booking, "UPFRONT", intent.id, tax);
 
         return {
             clientSecret: intent.client_secret,
@@ -134,11 +159,30 @@ export const createFinalPaymentIntent = action({
 
         const stripe = getStripe();
 
+        // The remaining service balance. Tax goes on top and stays with
+        // Wondar; the whole balance still goes to the creative.
+        const tax = await taxForPayment(ctx, stripe, booking, {
+            service: amount,
+            platformFee: 0,
+            travelFee: 0,
+        });
+        const taxAmount = tax?.calculation.taxAmount ?? 0;
+
         const intent = await stripe.paymentIntents.create({
-            amount,
+            amount: amount + taxAmount,
             currency: booking.currency || "usd",
             customer: stripeCustomerId,
             automatic_payment_methods: { enabled: true },
+            // Lets Stripe record the tax and reverse it on refunds
+            ...(tax && {
+                hooks: {
+                    inputs: {
+                        tax: {
+                            calculation: tax.calculation.stripeCalculationId,
+                        },
+                    },
+                },
+            }),
             transfer_data: {
                 destination: stripeAccount.stripeAccountId,
                 amount, // full remaining goes to creative
@@ -163,11 +207,14 @@ export const createFinalPaymentIntent = action({
                 currency: booking.currency || "usd",
                 phase: "FINAL",
                 sequence: 2,
-                totalCharged: amount,
+                totalCharged: amount + taxAmount,
+                taxAmount: tax ? taxAmount : undefined,
                 creativeEarnings: amount,
                 platformEarnings: 0,
             },
         );
+
+        if (tax) await recordTax(ctx, booking, "FINAL", intent.id, tax);
 
         return {
             clientSecret: intent.client_secret,

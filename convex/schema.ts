@@ -1,5 +1,11 @@
 import { DebtCollectionSourceUnion } from "./validators/unions/payments";
 import { PlaceValidator } from "./validators/place";
+import {
+    TaxAdjustmentValidator,
+    TaxBreakdownValidator,
+    TaxDeliveryUnion,
+    TaxLineValidator,
+} from "./validators/tax";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
@@ -191,6 +197,9 @@ const schema = defineSchema({
         name: v.string(),
         slug: v.string(),
         sortOrder: v.number(),
+        // Stripe tax code for services in this group, like "txcd_20030000".
+        // Missing means the default tax code setting is used.
+        taxCode: v.optional(v.string()),
     }).index("by_slug", ["slug"]),
     serviceCategories: defineTable({
         name: v.string(),
@@ -198,6 +207,12 @@ const schema = defineSchema({
         status: v.optional(v.boolean()), // For soft-deletion and future "featured" flags
         rank: v.number(), // Lower number = higher priority (1 is top)
         groupIds: v.optional(v.array(v.id("categoryGroups"))),
+        // Stripe tax code for services in this category, like "txcd_20040001".
+        // Missing means the group's code, then the default tax code setting.
+        taxCode: v.optional(v.string()),
+        taxDelivery: v.optional(TaxDeliveryUnion),
+        // Waiting for the tax specialist to confirm the code
+        taxNeedsReview: v.optional(v.boolean()),
     })
         .index("byName", ["name"])
         .index("byRank", ["rank"])
@@ -643,7 +658,10 @@ const schema = defineSchema({
         subtotal: v.optional(v.number()), // serviceFee + travelFee
 
         // Final amounts
-        totalCharged: v.number(), // What client paid (subtotal + clientStripeFeeShare)
+        totalCharged: v.number(), // What client paid (subtotal + clientStripeFeeShare + tax)
+        // Sales tax inside totalCharged, in cents. Wondar holds it to pay the
+        // state: it is not part of creativeEarnings or platformEarnings.
+        taxAmount: v.optional(v.number()),
         creativeEarnings: v.number(), // What creative receives
         platformEarnings: v.number(), // What Wondar keeps (before Stripe fees)
 
@@ -685,6 +703,39 @@ const schema = defineSchema({
         .index("by_stripeChargeId", ["stripeChargeId"])
         .index("by_status", ["status"])
         .index("by_booking_phase", ["bookingId", "phase"]),
+
+    // What Stripe Tax answered for each payment: kept as the record of why the
+    // client was charged that tax. Refunds are reversed by Stripe itself and
+    // noted in `adjustments`.
+    taxCalculations: defineTable({
+        bookingId: v.id("bookings"),
+        transactionId: v.optional(v.id("transactions")),
+        stripePaymentIntentId: v.string(),
+        stripeCalculationId: v.string(),
+        phase: v.union(v.literal("UPFRONT"), v.literal("FINAL")),
+        currency: v.string(),
+
+        // Where the tax was worked out, and who it is broken down by
+        state: v.string(),
+        city: v.string(),
+        postalCode: v.string(),
+        categoryGroup: v.optional(v.string()),
+
+        // Amounts in cents
+        taxAmount: v.number(),
+        taxableAmount: v.number(),
+        amountTotal: v.number(),
+
+        lines: v.array(TaxLineValidator),
+        breakdown: v.array(TaxBreakdownValidator),
+
+        calculatedAt: v.number(),
+        // Refunds and credits that reduced the tax
+        adjustments: v.array(TaxAdjustmentValidator),
+    })
+        .index("by_booking", ["bookingId"])
+        .index("by_paymentIntent", ["stripePaymentIntentId"])
+        .index("by_state", ["state", "calculatedAt"]),
 
     // What a creative still owes after a refund their balance couldn't cover.
     // Collected from their next booking payment.

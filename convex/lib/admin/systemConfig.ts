@@ -6,6 +6,11 @@ import { requireAccessProfile } from "../../utils/helpers/auth";
 import { validateRefundTiers } from "../../utils/refundPolicy";
 import { validateFeeSettings } from "../../utils/feeSettings";
 import { getConfigNumber } from "../../utils/helpers/config";
+import {
+  DEFAULT_TAX_CODE_KEY,
+  TAX_CODE_PATTERN,
+  TAX_SWITCH_KEYS,
+} from "../../utils/constants/tax";
 
 /**
  * Get a single config value by key
@@ -99,6 +104,21 @@ export const updateConfig = mutation({
     if (args.key === "cancellation_policy") {
       const problem = validateRefundTiers(args.value);
       if (problem) throw new ConvexError(problem);
+    }
+
+    if ((TAX_SWITCH_KEYS as readonly string[]).includes(args.key)) {
+      if (typeof args.value !== "boolean") {
+        throw new ConvexError("This setting is on or off.");
+      }
+    }
+
+    if (args.key === DEFAULT_TAX_CODE_KEY) {
+      if (typeof args.value !== "string" || !TAX_CODE_PATTERN.test(args.value.trim())) {
+        throw new ConvexError(
+          "A Stripe tax code looks like txcd_20030000.",
+        );
+      }
+      args.value = args.value.trim();
     }
 
     if ((FEE_SETTING_KEYS as readonly string[]).includes(args.key)) {

@@ -55,6 +55,8 @@ export const createPendingTransactionInternal = internalMutation({
         phase: v.union(v.literal("UPFRONT"), v.literal("FINAL")),
         sequence: v.number(),
         totalCharged: v.number(),
+        // Sales tax inside totalCharged. Not part of either earnings.
+        taxAmount: v.optional(v.number()),
         creativeEarnings: v.number(),
         platformEarnings: v.number(),
     },
@@ -83,6 +85,7 @@ export const createPendingTransactionInternal = internalMutation({
             travelFee: 0,
             subtotal: 0,
             totalCharged: args.totalCharged,
+            taxAmount: args.taxAmount,
             creativeEarnings: args.creativeEarnings,
             platformEarnings: args.platformEarnings,
             status: "PENDING",

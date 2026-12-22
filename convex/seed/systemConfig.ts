@@ -124,6 +124,41 @@ const DEFAULT_CONFIG: Array<{
         category: "BOOKINGS" as const,
         isEditable: true,
     },
+    // ==========================================
+    // SALES TAX
+    // ==========================================
+    {
+        key: "tax_collection_enabled",
+        value: false,
+        description:
+            "Add sales tax to payments. Stripe only charges tax in states registered in the Stripe dashboard, so leave this off until a registration is added",
+        category: "PAYMENTS" as const,
+        isEditable: true,
+    },
+    {
+        key: "tax_platform_fee_taxable",
+        value: true,
+        description:
+            "Whether the platform fee the client pays is taxed (confirm with the tax specialist)",
+        category: "PAYMENTS" as const,
+        isEditable: true,
+    },
+    {
+        key: "tax_travel_fee_taxable",
+        value: true,
+        description:
+            "Whether the travel fee is taxed (confirm with the tax specialist)",
+        category: "PAYMENTS" as const,
+        isEditable: true,
+    },
+    {
+        key: "tax_code_default",
+        value: "txcd_20030000",
+        description:
+            "Stripe tax code for services whose category group has no tax code of its own",
+        category: "PAYMENTS" as const,
+        isEditable: true,
+    },
     {
         key: "max_reschedules_per_booking",
         value: 1,

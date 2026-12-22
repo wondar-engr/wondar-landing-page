@@ -39,6 +39,7 @@ export function paymentTrail(
             stripeFee: 0,
             stripeFeeEstimated: false,
             creativeKeeps: payment.totalCharged,
+            taxHeld: 0,
             wondarNet: 0,
         };
     }
@@ -51,6 +52,16 @@ export function paymentTrail(
     const fee = Math.min(clientFee, payment.platformEarnings);
     const stripeFeeEstimated = !payment.stripeFee;
     const stripeFee = payment.stripeFee || estimateCardFee(payment.totalCharged);
+    // Stripe takes back tax in proportion to what is refunded, so what is
+    // left to pay the state shrinks the same way
+    const taxHeld =
+        payment.taxAmount && payment.totalCharged > 0
+            ? Math.round(
+                  (payment.taxAmount *
+                      Math.max(0, payment.totalCharged - refunded)) /
+                      payment.totalCharged,
+              )
+            : 0;
 
     return {
         clientPaid: payment.totalCharged,
@@ -65,11 +76,13 @@ export function paymentTrail(
         stripeFee,
         stripeFeeEstimated,
         creativeKeeps: payment.creativeEarnings - takenBack - heldForDebt,
+        taxHeld,
         wondarNet:
             payment.totalCharged -
             refunded -
             stripeFee -
             payment.creativeEarnings +
-            takenBack,
+            takenBack -
+            taxHeld,
     };
 }

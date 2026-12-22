@@ -13,6 +13,7 @@ export function moneyTotals(payments: (TrailAmounts & { offline: boolean })[]) {
         stripeFeeEstimated: payments.some(p => p.stripeFeeEstimated),
         refunded: sum(p => p.refunded),
         heldForDebt: sum(p => p.heldForDebt),
+        taxHeld: sum(p => p.taxHeld),
         stillOwed: sum(p => p.stillOwed),
     };
 }
